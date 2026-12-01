@@ -1,0 +1,2805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cadence — Meeting Action Tracker</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Theme overrides only applied when user toggles theme or when opened standalone outside host */
+    body[data-theme="light"] {
+      --background: #f8fafc;
+      --content: #ffffff;
+      --card: #ffffff;
+      --sidebar: #f1f5f9;
+      --border: #e2e8f0;
+      --card-border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --placeholder: #94a3b8;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #f1f5f9;
+      --secondary-foreground: #1e293b;
+      --accent: #eff6ff;
+      --link: #2563eb;
+      --success: #059669;
+      --warning: #d97706;
+      --error: #dc2626;
+    }
+
+    body[data-theme="dark"] {
+      --background: #0b0f14;
+      --content: #0f141b;
+      --card: #151b23;
+      --sidebar: #10151c;
+      --border: #26303d;
+      --card-border: #26303d;
+      --foreground: #e6edf3;
+      --muted-foreground: #8b949e;
+      --placeholder: #6e7681;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --secondary: #1e2631;
+      --secondary-foreground: #d0d7de;
+      --accent: #17253a;
+      --link: #60a5fa;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --error: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: var(--background);
+      color: var(--foreground);
+      font-size: 14px;
+      line-height: 1.5;
+      margin: 0;
+      padding: 0;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 3px;
+    }
+
+    /* Status & priority badges using semantic opacity tints */
+    .badge-open {
+      background: color-mix(in srgb, var(--primary) 12%, transparent);
+      color: var(--primary);
+    }
+    .badge-in_progress {
+      background: color-mix(in srgb, var(--warning) 14%, transparent);
+      color: var(--warning);
+    }
+    .badge-blocked {
+      background: color-mix(in srgb, var(--error) 14%, transparent);
+      color: var(--error);
+    }
+    .badge-done {
+      background: color-mix(in srgb, var(--success) 14%, transparent);
+      color: var(--success);
+    }
+    .badge-carry {
+      background: color-mix(in srgb, var(--warning) 15%, transparent);
+      color: var(--warning);
+      border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent);
+    }
+    .badge-carry-high {
+      background: color-mix(in srgb, var(--error) 14%, transparent);
+      color: var(--error);
+      border: 1px solid color-mix(in srgb, var(--error) 30%, transparent);
+    }
+    .badge-muted {
+      background: var(--secondary);
+      color: var(--muted-foreground);
+    }
+
+    .row-hover:hover {
+      background: color-mix(in srgb, var(--foreground) 3%, transparent);
+    }
+
+    .drawer-enter {
+      animation: slideInRight 0.18s ease-out;
+    }
+    @keyframes slideInRight {
+      from { transform: translateX(20px); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    .toast-enter {
+      animation: toastUp 0.2s ease-out;
+    }
+    @keyframes toastUp {
+      from { transform: translateY(10px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    /* Native date/select styling consistency */
+    input, select, textarea {
+      color: var(--foreground);
+      background-color: transparent;
+    }
+    input::placeholder, textarea::placeholder {
+      color: var(--placeholder);
+    }
+    select option {
+      background-color: var(--card);
+      color: var(--foreground);
+    }
+
+    /* Print / Save-as-PDF Meeting Minutes Layout */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #111827 !important;
+        font-size: 12px !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      #app-shell {
+        display: block !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      #main-scroll {
+        overflow: visible !important;
+        height: auto !important;
+        padding: 0 !important;
+      }
+      .print-card {
+        border: 1px solid #d1d5db !important;
+        background: #ffffff !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th, td {
+        border: 1px solid #d1d5db;
+        padding: 6px 8px;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: #f3f4f6 !important;
+        font-weight: 600;
+      }
+    }
+    .print-only {
+      display: none;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-[var(--primary)] selection:text-[var(--primary-foreground)]">
+  <div id="app-shell" class="flex h-screen w-full overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" onclick="toggleMobileSidebar(false)" class="no-print fixed inset-0 z-30 bg-black/40 hidden md:hidden"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="no-print fixed md:static inset-y-0 left-0 z-40 w-64 shrink-0 transform -translate-x-full md:translate-x-0 transition-transform duration-150 ease-out bg-[var(--sidebar)] border-r border-[var(--border)] flex flex-col">
+      <!-- Brand + Theme Toggle -->
+      <div class="h-14 px-4 flex items-center justify-between border-b border-[var(--border)] shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-7 h-7 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0 font-semibold text-sm">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 11l3 3L22 4"></path>
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="font-semibold text-sm tracking-tight leading-tight truncate">Cadence</div>
+            <div class="text-xs text-[var(--muted-foreground)] leading-tight truncate">Action Tracker</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1">
+          <button id="btn-shortcuts" onclick="openShortcutsModal()" title="Shortcuts & Syntax (?)" class="p-1.5 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </button>
+          <button id="btn-theme" onclick="toggleTheme()" title="Toggle light/dark theme" class="p-1.5 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors">
+            <span id="theme-icon"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation -->
+      <nav class="flex-1 overflow-y-auto p-3 space-y-5">
+        <!-- Global Views -->
+        <div class="space-y-1">
+          <div class="px-2 pb-1 text-xs font-medium uppercase tracking-wider text-[var(--muted-foreground)]">Overview</div>
+          <button id="nav-all-actions" onclick="setView('all')" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm font-medium transition-colors">
+            <span class="flex items-center gap-2.5 truncate">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+              All Actions
+            </span>
+            <span id="badge-global-open" class="text-xs tabular-nums px-1.5 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--muted-foreground)]">0</span>
+          </button>
+          <button id="nav-people" onclick="setView('people')" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm font-medium transition-colors">
+            <span class="flex items-center gap-2.5 truncate">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              By Person
+            </span>
+            <span id="badge-people-count" class="text-xs tabular-nums px-1.5 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--muted-foreground)]">0</span>
+          </button>
+        </div>
+
+        <!-- Meeting Series -->
+        <div class="space-y-1">
+          <div class="px-2 pb-1 flex items-center justify-between">
+            <span class="text-xs font-medium uppercase tracking-wider text-[var(--muted-foreground)]">Meeting Series</span>
+            <button onclick="openNewSeriesModal()" title="New Meeting Series" class="text-xs font-medium text-[var(--primary)] hover:underline flex items-center gap-0.5">
+              <span>+ New</span>
+            </button>
+          </div>
+          <div id="sidebar-series-list" class="space-y-0.5"></div>
+        </div>
+      </nav>
+
+      <!-- Footer Utilities -->
+      <div class="p-3 border-t border-[var(--border)] space-y-2 shrink-0">
+        <div id="demo-banner" class="hidden p-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-medium text-[var(--foreground)]">Sample Data Loaded</span>
+            <span class="text-[var(--muted-foreground)]">Demo</span>
+          </div>
+          <button onclick="clearDemoData()" class="w-full py-1.5 px-2 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] text-[var(--foreground)] font-medium transition-colors">
+            Clear Demo Data
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="openDataModal()" class="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-xs font-medium transition-colors">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Backup / Export
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Area -->
+    <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+      <!-- Mobile Top Bar -->
+      <header class="no-print md:hidden h-12 px-3 flex items-center justify-between border-b border-[var(--border)] bg-[var(--card)] shrink-0">
+        <button onclick="toggleMobileSidebar(true)" class="p-1.5 rounded-md hover:bg-[var(--secondary)]">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <span id="mobile-header-title" class="font-semibold text-sm truncate px-2">Cadence</span>
+        <button onclick="toggleTheme()" class="p-1.5 rounded-md hover:bg-[var(--secondary)] text-[var(--muted-foreground)]">
+          <span id="theme-icon-mobile"></span>
+        </button>
+      </header>
+
+      <!-- Main Scrollable Content -->
+      <main id="main-scroll" class="flex-1 overflow-y-auto">
+        <div id="main-content" class="max-w-5xl mx-auto px-4 sm:px-6 py-5 space-y-5"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Action Detail Drawer -->
+  <div id="detail-drawer-wrap" class="no-print fixed inset-0 z-50 hidden">
+    <div onclick="closeDrawer()" class="absolute inset-0 bg-black/35"></div>
+    <div id="detail-drawer" class="drawer-enter absolute inset-y-0 right-0 w-full max-w-md bg-[var(--card)] border-l border-[var(--border)] shadow-2xl flex flex-col">
+      <!-- Populated dynamically -->
+    </div>
+  </div>
+
+  <!-- Generic Modal Container -->
+  <div id="modal-wrap" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div onclick="closeModal()" class="absolute inset-0 bg-black/45"></div>
+    <div id="modal-box" class="relative z-10 w-full max-w-xl bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+      <!-- Populated dynamically -->
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Datalist for people autocomplete -->
+  <datalist id="people-datalist"></datalist>
+
+  <script>
+    // =========================================================================
+    // CONSTANTS & UTILITIES
+    // =========================================================================
+    const STORAGE_KEY = 'cadence_action_tracker_v1';
+    const THEME_KEY = 'cadence_theme_pref';
+
+    const STATUS_META = {
+      open: { label: 'Open', short: 'Open', badge: 'badge-open' },
+      in_progress: { label: 'In Progress', short: 'In Progress', badge: 'badge-in_progress' },
+      blocked: { label: 'Blocked', short: 'Blocked', badge: 'badge-blocked' },
+      done: { label: 'Done', short: 'Done', badge: 'badge-done' }
+    };
+    const STATUS_ORDER = ['open', 'in_progress', 'blocked', 'done'];
+
+    const PRIORITY_META = {
+      high: { label: 'High', dot: 'var(--error)', rank: 3 },
+      medium: { label: 'Medium', dot: 'var(--warning)', rank: 2 },
+      low: { label: 'Low', dot: 'var(--muted-foreground)', rank: 1 }
+    };
+    const PRIORITY_ORDER = ['high', 'medium', 'low'];
+
+    const SERIES_COLORS = ['#2563eb', '#059669', '#d97706', '#dc2626', '#0891b2', '#4f46e5'];
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function escapeHtml(str) {
+      if (str == null) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function todayISO() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function addDaysISO(baseISO, days) {
+      const [y, m, d] = baseISO.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() + days);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatShortDate(iso) {
+      if (!iso) return 'No date';
+      const [y, m, d] = iso.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const nowYear = new Date().getFullYear();
+      return y === nowYear ? `${months[m - 1]} ${d}` : `${months[m - 1]} ${d}, ${y}`;
+    }
+
+    function isOverdue(action) {
+      if (!action.dueDate || action.status === 'done') return false;
+      return action.dueDate < todayISO();
+    }
+
+    function getCarryOverCount(action, upToSessionId = null) {
+      const list = action.sessionIds || [];
+      if (list.length <= 1) return 0;
+      if (!upToSessionId) return list.length - 1;
+      const idx = list.indexOf(upToSessionId);
+      return idx > 0 ? idx : 0;
+    }
+
+    function extractUrls(text) {
+      if (!text) return [];
+      const matches = text.match(/https?:\/\/[^\s)]+/g);
+      return matches ? [...new Set(matches)] : [];
+    }
+
+    // =========================================================================
+    // DEMO DATA GENERATOR
+    // =========================================================================
+    function createDemoData() {
+      const t = todayISO();
+      const prev1 = addDaysISO(t, -7);
+      const prev2 = addDaysISO(t, -14);
+      const in2d = addDaysISO(t, 2);
+      const in5d = addDaysISO(t, 5);
+      const ago2d = addDaysISO(t, -2);
+      const ago5d = addDaysISO(t, -5);
+
+      return {
+        version: 1,
+        isDemoData: true,
+        series: [
+          {
+            id: 'ser_eng',
+            name: 'Weekly Product & Eng Sync',
+            cadence: 'Weekly',
+            defaultAttendees: ['Alex Rivera', 'Maya Lin', 'Jordan Patel', 'Samira Okafor'],
+            color: '#2563eb'
+          },
+          {
+            id: 'ser_launch',
+            name: 'Q4 Launch Readiness',
+            cadence: 'Biweekly',
+            defaultAttendees: ['Maya Lin', 'Devon Brooks', 'Alex Rivera'],
+            color: '#059669'
+          },
+          {
+            id: 'ser_adhoc',
+            name: 'Ad-hoc Meetings',
+            cadence: 'Ad-hoc',
+            defaultAttendees: ['Alex Rivera'],
+            color: '#0891b2'
+          }
+        ],
+        sessions: [
+          {
+            id: 'ses_eng_1',
+            seriesId: 'ser_eng',
+            date: prev2,
+            title: `${formatShortDate(prev2)} Sync`,
+            attendees: ['Alex Rivera', 'Maya Lin', 'Jordan Patel', 'Samira Okafor'],
+            notes: 'Kicked off v2.1 API migration milestones. Agreed to keep legacy endpoints active for 30 days after GA.',
+            decisions: [
+              { id: 'dec_1', text: 'Maintain v2.0 endpoint compatibility for 30 days post-GA' }
+            ],
+            createdAt: prev2 + 'T10:00:00Z'
+          },
+          {
+            id: 'ses_eng_2',
+            seriesId: 'ser_eng',
+            date: prev1,
+            title: `${formatShortDate(prev1)} Sync`,
+            attendees: ['Alex Rivera', 'Maya Lin', 'Jordan Patel', 'Samira Okafor'],
+            notes: 'Reviewed staging latency numbers — p95 dropped from 420ms to 190ms. Finance still needs to share cloud cost breakdown.',
+            decisions: [
+              { id: 'dec_2', text: 'Ship v2.1 webhooks behind opt-in beta flag first' }
+            ],
+            createdAt: prev1 + 'T10:00:00Z'
+          },
+          {
+            id: 'ses_eng_3',
+            seriesId: 'ser_eng',
+            date: t,
+            title: `${formatShortDate(t)} Sync`,
+            attendees: ['Alex Rivera', 'Maya Lin', 'Jordan Patel', 'Samira Okafor'],
+            notes: 'Focus today: unblock billing export, finalize customer migration email, and confirm on-call rotation for rollout week.',
+            decisions: [
+              { id: 'dec_3', text: 'Target Tuesday 10am PT for 10% canary rollout' }
+            ],
+            createdAt: t + 'T09:00:00Z'
+          },
+          {
+            id: 'ses_launch_1',
+            seriesId: 'ser_launch',
+            date: prev1,
+            title: `${formatShortDate(prev1)} Readiness`,
+            attendees: ['Maya Lin', 'Devon Brooks', 'Alex Rivera'],
+            notes: 'Walked through marketing site copy and docs checklist. Legal review needed on updated SLA terms.',
+            decisions: [
+              { id: 'dec_4', text: 'Publish changelog 24h before press announcement' }
+            ],
+            createdAt: prev1 + 'T14:00:00Z'
+          }
+        ],
+        actions: [
+          {
+            id: 'act_1',
+            seriesId: 'ser_eng',
+            originSessionId: 'ses_eng_1',
+            sessionIds: ['ses_eng_1', 'ses_eng_2', 'ses_eng_3'],
+            closedInSessionId: null,
+            title: 'Finalize cloud infrastructure capacity & cost sheet',
+            owner: 'Alex Rivera',
+            raisedBy: 'Maya Lin',
+            dueDate: ago2d,
+            status: 'blocked',
+            priority: 'high',
+            blocker: 'Waiting on Finance team for November AWS billing export',
+            notes: 'Need staging vs. production breakdown before approving reserved instances.\nRef: https://docs.example.com/infra-q4',
+            createdAt: prev2 + 'T10:15:00Z',
+            updatedAt: t + 'T09:10:00Z'
+          },
+          {
+            id: 'act_2',
+            seriesId: 'ser_eng',
+            originSessionId: 'ses_eng_2',
+            sessionIds: ['ses_eng_2', 'ses_eng_3'],
+            closedInSessionId: null,
+            title: 'Draft v2.1 webhook migration guide for enterprise customers',
+            owner: 'Samira Okafor',
+            raisedBy: 'Jordan Patel',
+            dueDate: in2d,
+            status: 'in_progress',
+            priority: 'high',
+            blocker: '',
+            notes: 'Include payload diff examples and retry backoff table.',
+            createdAt: prev1 + 'T10:22:00Z',
+            updatedAt: t + 'T09:05:00Z'
+          },
+          {
+            id: 'act_3',
+            seriesId: 'ser_eng',
+            originSessionId: 'ses_eng_3',
+            sessionIds: ['ses_eng_3'],
+            closedInSessionId: null,
+            title: 'Set up PagerDuty canary alert thresholds for 10% rollout',
+            owner: 'Jordan Patel',
+            raisedBy: 'Alex Rivera',
+            dueDate: in5d,
+            status: 'open',
+            priority: 'medium',
+            blocker: '',
+            notes: 'Alert if error rate > 0.5% or p99 > 600ms over 5 minutes.',
+            createdAt: t + 'T09:20:00Z',
+            updatedAt: t + 'T09:20:00Z'
+          },
+          {
+            id: 'act_4',
+            seriesId: 'ser_eng',
+            originSessionId: 'ses_eng_1',
+            sessionIds: ['ses_eng_1', 'ses_eng_2'],
+            closedInSessionId: 'ses_eng_2',
+            title: 'Benchmark staging API p95 latency after index migration',
+            owner: 'Jordan Patel',
+            raisedBy: 'Alex Rivera',
+            dueDate: prev1,
+            status: 'done',
+            priority: 'medium',
+            blocker: '',
+            notes: 'Confirmed p95 improved from 420ms to 190ms under 2x load.',
+            createdAt: prev2 + 'T10:30:00Z',
+            updatedAt: prev1 + 'T10:45:00Z'
+          },
+          {
+            id: 'act_5',
+            seriesId: 'ser_launch',
+            originSessionId: 'ses_launch_1',
+            sessionIds: ['ses_launch_1'],
+            closedInSessionId: null,
+            title: 'Get Legal sign-off on updated Enterprise SLA wording',
+            owner: 'Devon Brooks',
+            raisedBy: 'Maya Lin',
+            dueDate: ago5d,
+            status: 'blocked',
+            priority: 'high',
+            blocker: 'External counsel reviewing indemnity clause',
+            notes: 'Pinged counsel on Monday; expecting redlines by Thursday.',
+            createdAt: prev1 + 'T14:20:00Z',
+            updatedAt: prev1 + 'T14:20:00Z'
+          },
+          {
+            id: 'act_6',
+            seriesId: 'ser_launch',
+            originSessionId: 'ses_launch_1',
+            sessionIds: ['ses_launch_1'],
+            closedInSessionId: null,
+            title: 'Record 90-second product walkthrough video for changelog',
+            owner: 'Maya Lin',
+            raisedBy: 'Devon Brooks',
+            dueDate: in5d,
+            status: 'open',
+            priority: 'low',
+            blocker: '',
+            notes: 'Highlight quick-capture and automatic carry-over workflow.',
+            createdAt: prev1 + 'T14:35:00Z',
+            updatedAt: prev1 + 'T14:35:00Z'
+          }
+        ]
+      };
+    }
+
+    // =========================================================================
+    // APPLICATION STATE
+    // =========================================================================
+    let state = loadState();
+    let ui = {
+      view: state.series.length ? 'series' : 'all', // 'series' | 'all' | 'people'
+      activeSeriesId: state.series[0]?.id || null,
+      activeSessionId: null,
+      selectedPerson: null,
+      sessionFilter: 'all', // 'all' | 'open' | 'blocked' | 'carried' | 'done'
+      sessionNotesExpanded: true,
+      globalFilters: {
+        search: '',
+        seriesId: 'all',
+        owner: 'all',
+        status: 'active', // 'active' (non-done) | 'all' | 'open' | 'in_progress' | 'blocked' | 'done'
+        priority: 'all',
+        overdueOnly: false,
+        carriedOnly: false,
+        sortBy: 'dueDate'
+      },
+      drawerActionId: null,
+      recapFormat: 'markdown',
+      recapGroupBy: 'status',
+      quickCaptureDraft: ''
+    };
+
+    // Initialize activeSessionId to latest session of activeSeriesId
+    if (ui.activeSeriesId) {
+      ui.activeSessionId = getLatestSessionId(ui.activeSeriesId);
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.series) && Array.isArray(parsed.sessions) && Array.isArray(parsed.actions)) {
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.warn('localStorage unavailable, using in-memory state', e);
+      }
+      const demo = createDemoData();
+      saveState(demo);
+      return demo;
+    }
+
+    function saveState(nextState = state) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+      } catch (e) {
+        console.warn('Failed to save to localStorage', e);
+      }
+    }
+
+    // =========================================================================
+    // THEME MANAGEMENT
+    // =========================================================================
+    function initTheme() {
+      let pref = null;
+      try { pref = localStorage.getItem(THEME_KEY); } catch (e) {}
+      if (pref === 'light' || pref === 'dark') {
+        document.body.setAttribute('data-theme', pref);
+      } else {
+        // Check if host injected --background; if not (standalone browser), default to light/system
+        const hostBg = getComputedStyle(document.documentElement).getPropertyValue('--background').trim();
+        if (!hostBg) {
+          const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          document.body.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
+        }
+      }
+      updateThemeIcons();
+    }
+
+    function isCurrentlyDark() {
+      const explicit = document.body.getAttribute('data-theme');
+      if (explicit) return explicit === 'dark';
+      if (document.documentElement.classList.contains('light')) return false;
+      if (document.documentElement.classList.contains('dark')) return true;
+      // Fallback: inspect computed background luminance
+      const bg = getComputedStyle(document.body).backgroundColor;
+      const m = bg.match(/\d+/g);
+      if (m && m.length >= 3) {
+        const lum = (0.299 * +m[0] + 0.587 * +m[1] + 0.114 * +m[2]);
+        return lum < 128;
+      }
+      return false;
+    }
+
+    function toggleTheme() {
+      const next = isCurrentlyDark() ? 'light' : 'dark';
+      document.body.setAttribute('data-theme', next);
+      try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+      updateThemeIcons();
+    }
+
+    function updateThemeIcons() {
+      const dark = isCurrentlyDark();
+      const svg = dark
+        ? `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>`
+        : `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
+      const el1 = document.getElementById('theme-icon');
+      const el2 = document.getElementById('theme-icon-mobile');
+      if (el1) el1.innerHTML = svg;
+      if (el2) el2.innerHTML = svg;
+    }
+
+    window.addEventListener('themechange', () => {
+      if (!document.body.getAttribute('data-theme')) updateThemeIcons();
+    });
+
+    // =========================================================================
+    // DATA HELPERS
+    // =========================================================================
+    function getSeries(id) {
+      return state.series.find(s => s.id === id) || null;
+    }
+
+    function getSeriesSessions(seriesId) {
+      return state.sessions
+        .filter(s => s.seriesId === seriesId)
+        .sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
+    }
+
+    function getLatestSessionId(seriesId) {
+      const list = getSeriesSessions(seriesId);
+      return list.length ? list[0].id : null;
+    }
+
+    function getSession(id) {
+      return state.sessions.find(s => s.id === id) || null;
+    }
+
+    function getSessionActions(sessionId) {
+      return state.actions.filter(a => (a.sessionIds || []).includes(sessionId));
+    }
+
+    function getAllPeople() {
+      const set = new Set();
+      state.series.forEach(s => (s.defaultAttendees || []).forEach(p => p && set.add(p.trim())));
+      state.sessions.forEach(s => (s.attendees || []).forEach(p => p && set.add(p.trim())));
+      state.actions.forEach(a => {
+        if (a.owner && a.owner.trim()) set.add(a.owner.trim());
+        if (a.raisedBy && a.raisedBy.trim()) set.add(a.raisedBy.trim());
+      });
+      return Array.from(set).sort((a, b) => a.localeCompare(b));
+    }
+
+    function updatePeopleDatalist() {
+      const dl = document.getElementById('people-datalist');
+      if (!dl) return;
+      dl.innerHTML = getAllPeople().map(p => `<option value="${escapeHtml(p)}"></option>`).join('');
+    }
+
+    // =========================================================================
+    // QUICK-CAPTURE SHORTHAND PARSER
+    // Supports:
+    //   @Owner or @"Full Name"
+    //   !high / !med / !medium / !low
+    //   due:today / due:tomorrow / due:mon..sun / due:YYYY-MM-DD / due:+3d
+    //   by:Requester or by:"Full Name"
+    //   blk:"Blocker text" or blk:SingleWord
+    // =========================================================================
+    function resolveDueToken(token) {
+      const t = token.toLowerCase().trim();
+      const base = todayISO();
+      if (t === 'today' || t === 'tod') return base;
+      if (t === 'tomorrow' || t === 'tom') return addDaysISO(base, 1);
+      if (/^\+\d+d?$/.test(t)) {
+        const n = parseInt(t.replace(/[^\d]/g, ''), 10);
+        return addDaysISO(base, n);
+      }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
+      const days = { sun: 0, sunday: 0, mon: 1, monday: 1, tue: 2, tues: 2, tuesday: 2, wed: 3, wednesday: 3, thu: 4, thur: 4, thurs: 4, thursday: 4, fri: 5, friday: 5, sat: 6, saturday: 6 };
+      if (t in days) {
+        const now = new Date();
+        const currentDow = now.getDay();
+        let diff = days[t] - currentDow;
+        if (diff <= 0) diff += 7;
+        return addDaysISO(base, diff);
+      }
+      return '';
+    }
+
+    function matchKnownPerson(fragment) {
+      const q = fragment.toLowerCase().trim();
+      if (!q) return '';
+      const people = getAllPeople();
+      const exact = people.find(p => p.toLowerCase() === q);
+      if (exact) return exact;
+      const first = people.find(p => p.toLowerCase().startsWith(q));
+      if (first) return first;
+      // Capitalize fallback
+      return fragment.charAt(0).toUpperCase() + fragment.slice(1);
+    }
+
+    function parseQuickCapture(raw) {
+      let text = raw || '';
+      let owner = '';
+      let raisedBy = '';
+      let priority = 'medium';
+      let dueDate = '';
+      let blocker = '';
+
+      // Blocker: blk:"..." or blk:word
+      text = text.replace(/\bblk:(?:"([^"]+)"|(\S+))/i, (_, q, w) => {
+        blocker = (q || w || '').trim();
+        return '';
+      });
+
+      // Raised by: by:"..." or by:word
+      text = text.replace(/\bby:(?:"([^"]+)"|(\S+))/i, (_, q, w) => {
+        raisedBy = matchKnownPerson(q || w || '');
+        return '';
+      });
+
+      // Due date: due:token
+      text = text.replace(/\bdue:(\S+)/i, (full, tok) => {
+        const resolved = resolveDueToken(tok);
+        if (resolved) {
+          dueDate = resolved;
+          return '';
+        }
+        return full;
+      });
+
+      // Priority: !high, !med, !medium, !low
+      text = text.replace(/(?:^|\s)!(high|med|medium|low)\b/i, (_, p) => {
+        const lp = p.toLowerCase();
+        priority = lp === 'med' ? 'medium' : lp;
+        return ' ';
+      });
+
+      // Owner: @"Full Name" or @word
+      text = text.replace(/(?:^|\s)@(?:"([^"]+)"|([A-Za-z0-9._-]+))/, (_, q, w) => {
+        owner = matchKnownPerson(q || w || '');
+        return ' ';
+      });
+
+      const title = text.replace(/\s+/g, ' ').trim();
+      return {
+        title,
+        owner,
+        raisedBy,
+        priority,
+        dueDate,
+        blocker,
+        status: blocker ? 'blocked' : 'open'
+      };
+    }
+
+    // =========================================================================
+    // CADENCE & SCHEDULE HELPERS
+    // =========================================================================
+    const WEEKDAYS = [
+      { id: 1, short: 'Mon', label: 'Monday' },
+      { id: 2, short: 'Tue', label: 'Tuesday' },
+      { id: 3, short: 'Wed', label: 'Wednesday' },
+      { id: 4, short: 'Thu', label: 'Thursday' },
+      { id: 5, short: 'Fri', label: 'Friday' },
+      { id: 6, short: 'Sat', label: 'Saturday' },
+      { id: 0, short: 'Sun', label: 'Sunday' }
+    ];
+
+    function sortWeekdays(days) {
+      const order = [1, 2, 3, 4, 5, 6, 0];
+      return [...new Set((days || []).map(Number).filter(d => order.includes(d)))]
+        .sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    }
+
+    function formatSeriesCadence(series) {
+      if (!series) return '';
+      const days = sortWeekdays(series.cadenceDays);
+      if ((series.cadence === 'Multiple / Week' || series.cadence === 'Weekly') && days.length) {
+        const names = days.map(d => WEEKDAYS.find(w => w.id === d)?.short).filter(Boolean).join(', ');
+        if (series.cadence === 'Multiple / Week') {
+          return `${days.length}×/wk · ${names}`;
+        }
+        return `Weekly · ${names}`;
+      }
+      return series.cadence || 'Weekly';
+    }
+
+    function getNextScheduledDateISO(series, latestDateISO) {
+      const today = todayISO();
+      const days = sortWeekdays(series?.cadenceDays);
+      if (!days.length) return today;
+      // If there is no session yet today, default to today
+      if (!latestDateISO || latestDateISO < today) return today;
+      // Otherwise advance to the next scheduled weekday after latestDateISO
+      for (let offset = 1; offset <= 7; offset++) {
+        const candidate = addDaysISO(latestDateISO, offset);
+        const [y, m, d] = candidate.split('-').map(Number);
+        const dow = new Date(y, m - 1, d).getDay();
+        if (days.includes(dow)) return candidate;
+      }
+      return today;
+    }
+
+    // =========================================================================
+    // MUTATIONS
+    // =========================================================================
+    function createSeries(name, cadence, cadenceDays, attendeesStr) {
+      const attendees = attendeesStr
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
+      const color = SERIES_COLORS[state.series.length % SERIES_COLORS.length];
+      const serId = uid('ser');
+      const sesId = uid('ses');
+      const today = todayISO();
+      const normalizedDays = (cadence === 'Multiple / Week' || cadence === 'Weekly')
+        ? sortWeekdays(cadenceDays)
+        : [];
+
+      state.series.push({
+        id: serId,
+        name: name.trim(),
+        cadence,
+        cadenceDays: normalizedDays,
+        defaultAttendees: attendees,
+        color
+      });
+      state.sessions.push({
+        id: sesId,
+        seriesId: serId,
+        date: today,
+        title: `${formatShortDate(today)} Session`,
+        attendees: [...attendees],
+        notes: '',
+        decisions: [],
+        createdAt: new Date().toISOString()
+      });
+
+      saveState();
+      ui.view = 'series';
+      ui.activeSeriesId = serId;
+      ui.activeSessionId = sesId;
+      ui.sessionFilter = 'all';
+      closeModal();
+      render();
+      showToast(`Created "${name.trim()}" with today's session`);
+    }
+
+    function updateSeries(seriesId, name, cadence, cadenceDays, attendeesStr) {
+      const ser = getSeries(seriesId);
+      if (!ser) return;
+      ser.name = name.trim() || ser.name;
+      ser.cadence = cadence;
+      ser.cadenceDays = (cadence === 'Multiple / Week' || cadence === 'Weekly')
+        ? sortWeekdays(cadenceDays)
+        : [];
+      ser.defaultAttendees = attendeesStr
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
+      saveState();
+      closeModal();
+      render();
+      showToast(`Updated "${ser.name}"`);
+    }
+
+    function startNewSession(seriesId) {
+      const series = getSeries(seriesId);
+      if (!series) return;
+      const latest = getSeriesSessions(seriesId)[0];
+      const attendees = latest ? [...latest.attendees] : [...(series.defaultAttendees || [])];
+      const sessionDate = getNextScheduledDateISO(series, latest ? latest.date : null);
+      const sesId = uid('ses');
+
+      state.sessions.push({
+        id: sesId,
+        seriesId,
+        date: sessionDate,
+        title: `${formatShortDate(sessionDate)} Session`,
+        attendees,
+        notes: '',
+        decisions: [],
+        createdAt: new Date().toISOString()
+      });
+
+      // Automatically carry over all open (non-done) actions in this series
+      let carried = 0;
+      state.actions.forEach(a => {
+        if (a.seriesId === seriesId && a.status !== 'done') {
+          if (!a.sessionIds.includes(sesId)) {
+            a.sessionIds.push(sesId);
+            carried++;
+          }
+        }
+      });
+
+      saveState();
+      ui.activeSeriesId = seriesId;
+      ui.activeSessionId = sesId;
+      ui.sessionFilter = 'all';
+      render();
+      showToast(carried > 0
+        ? `Session for ${formatShortDate(sessionDate)} started — carried over ${carried} open action${carried === 1 ? '' : 's'}`
+        : `Session for ${formatShortDate(sessionDate)} started`);
+    }
+
+    function addActionFromQuickCapture(seriesId, sessionId, rawText) {
+      const parsed = parseQuickCapture(rawText);
+      if (!parsed.title) return false;
+
+      // Ensure sessionId exists for series
+      let targetSessionId = sessionId;
+      if (!targetSessionId) {
+        targetSessionId = getLatestSessionId(seriesId);
+        if (!targetSessionId) {
+          startNewSession(seriesId);
+          targetSessionId = getLatestSessionId(seriesId);
+        }
+      }
+
+      const now = new Date().toISOString();
+      const act = {
+        id: uid('act'),
+        seriesId,
+        originSessionId: targetSessionId,
+        sessionIds: [targetSessionId],
+        closedInSessionId: null,
+        title: parsed.title,
+        owner: parsed.owner,
+        raisedBy: parsed.raisedBy,
+        dueDate: parsed.dueDate,
+        status: parsed.status,
+        priority: parsed.priority,
+        blocker: parsed.blocker,
+        notes: '',
+        createdAt: now,
+        updatedAt: now
+      };
+
+      state.actions.unshift(act);
+      saveState();
+      ui.quickCaptureDraft = '';
+      render();
+      showToast('Action captured');
+      // Refocus quick capture input for rapid live-meeting entry
+      setTimeout(() => {
+        const inp = document.getElementById('quick-capture-input');
+        if (inp) inp.focus();
+      }, 20);
+      return true;
+    }
+
+    function updateAction(actionId, patch, { rerender = true, toast = '' } = {}) {
+      const act = state.actions.find(a => a.id === actionId);
+      if (!act) return;
+      Object.assign(act, patch, { updatedAt: new Date().toISOString() });
+      if ('status' in patch) {
+        if (patch.status === 'done') {
+          act.closedInSessionId = ui.activeSessionId || act.sessionIds[act.sessionIds.length - 1] || null;
+        } else {
+          act.closedInSessionId = null;
+        }
+      }
+      saveState();
+      if (rerender) render();
+      if (toast) showToast(toast);
+    }
+
+    function cycleActionStatus(actionId) {
+      const act = state.actions.find(a => a.id === actionId);
+      if (!act) return;
+      const idx = STATUS_ORDER.indexOf(act.status);
+      const next = STATUS_ORDER[(idx + 1) % STATUS_ORDER.length];
+      updateAction(actionId, { status: next });
+    }
+
+    function cycleActionPriority(actionId) {
+      const act = state.actions.find(a => a.id === actionId);
+      if (!act) return;
+      const idx = PRIORITY_ORDER.indexOf(act.priority);
+      const next = PRIORITY_ORDER[(idx + 1) % PRIORITY_ORDER.length];
+      updateAction(actionId, { priority: next });
+    }
+
+    function deleteAction(actionId) {
+      state.actions = state.actions.filter(a => a.id !== actionId);
+      saveState();
+      if (ui.drawerActionId === actionId) closeDrawer();
+      render();
+      showToast('Action deleted');
+    }
+
+    function updateSession(sessionId, patch, { rerender = false } = {}) {
+      const ses = getSession(sessionId);
+      if (!ses) return;
+      Object.assign(ses, patch);
+      saveState();
+      if (rerender) render();
+    }
+
+    function addSessionAttendee(sessionId, name) {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      const ses = getSession(sessionId);
+      if (!ses) return;
+      if (!ses.attendees.includes(trimmed)) {
+        ses.attendees.push(trimmed);
+        const ser = getSeries(ses.seriesId);
+        if (ser && !ser.defaultAttendees.includes(trimmed)) {
+          ser.defaultAttendees.push(trimmed);
+        }
+        saveState();
+        render();
+      }
+    }
+
+    function removeSessionAttendee(sessionId, name) {
+      const ses = getSession(sessionId);
+      if (!ses) return;
+      ses.attendees = ses.attendees.filter(a => a !== name);
+      saveState();
+      render();
+    }
+
+    function addSessionDecision(sessionId, text) {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      const ses = getSession(sessionId);
+      if (!ses) return;
+      ses.decisions = ses.decisions || [];
+      ses.decisions.push({ id: uid('dec'), text: trimmed });
+      saveState();
+      render();
+    }
+
+    function removeSessionDecision(sessionId, decId) {
+      const ses = getSession(sessionId);
+      if (!ses) return;
+      ses.decisions = (ses.decisions || []).filter(d => d.id !== decId);
+      saveState();
+      render();
+    }
+
+    function deleteSeries(seriesId) {
+      const ser = getSeries(seriesId);
+      if (!ser) return;
+      if (!confirm(`Delete series "${ser.name}" along with all its sessions and actions?`)) return;
+      state.series = state.series.filter(s => s.id !== seriesId);
+      state.sessions = state.sessions.filter(s => s.seriesId !== seriesId);
+      state.actions = state.actions.filter(a => a.seriesId !== seriesId);
+      saveState();
+      if (ui.activeSeriesId === seriesId) {
+        ui.activeSeriesId = state.series[0]?.id || null;
+        ui.activeSessionId = ui.activeSeriesId ? getLatestSessionId(ui.activeSeriesId) : null;
+        if (!ui.activeSeriesId) ui.view = 'all';
+      }
+      render();
+      showToast(`Deleted "${ser.name}"`);
+    }
+
+    function clearDemoData() {
+      if (!confirm('Clear all sample series, sessions, and actions to start fresh?')) return;
+      const today = todayISO();
+      const serId = uid('ser');
+      const sesId = uid('ses');
+      state = {
+        version: 1,
+        isDemoData: false,
+        series: [
+          {
+            id: serId,
+            name: 'Weekly Team Sync',
+            cadence: 'Weekly',
+            defaultAttendees: [],
+            color: '#2563eb'
+          }
+        ],
+        sessions: [
+          {
+            id: sesId,
+            seriesId: serId,
+            date: today,
+            title: `${formatShortDate(today)} Session`,
+            attendees: [],
+            notes: '',
+            decisions: [],
+            createdAt: new Date().toISOString()
+          }
+        ],
+        actions: []
+      };
+      saveState();
+      ui.view = 'series';
+      ui.activeSeriesId = serId;
+      ui.activeSessionId = sesId;
+      ui.drawerActionId = null;
+      render();
+      showToast('Demo data cleared — ready for your meetings');
+    }
+
+    // =========================================================================
+    // NAVIGATION & UI HELPERS
+    // =========================================================================
+    function setView(view, id = null) {
+      ui.view = view;
+      if (view === 'series' && id) {
+        ui.activeSeriesId = id;
+        ui.activeSessionId = getLatestSessionId(id);
+        ui.sessionFilter = 'all';
+      }
+      if (view === 'people' && id) {
+        ui.selectedPerson = id;
+      }
+      toggleMobileSidebar(false);
+      render();
+    }
+
+    function selectSession(sessionId) {
+      ui.activeSessionId = sessionId;
+      render();
+    }
+
+    function toggleMobileSidebar(open) {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sb.classList.remove('-translate-x-full');
+        bd.classList.remove('hidden');
+      } else {
+        sb.classList.add('-translate-x-full');
+        bd.classList.add('hidden');
+      }
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'toast-enter pointer-events-auto px-3.5 py-2 rounded-lg bg-[var(--foreground)] text-[var(--background)] text-xs font-medium shadow-lg flex items-center gap-2';
+      el.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.2s';
+        setTimeout(() => el.remove(), 220);
+      }, 2600);
+    }
+
+    function copyText(text, successMsg = 'Copied to clipboard') {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (e) {
+        showToast('Copy failed — please select and copy manually');
+      }
+      ta.remove();
+    }
+
+    // =========================================================================
+    // RECAP GENERATOR (Markdown / Slack / Email)
+    // =========================================================================
+    function buildMeetingRecap(sessionId, format = 'markdown', groupBy = 'status') {
+      const ses = getSession(sessionId);
+      if (!ses) return '';
+      const ser = getSeries(ses.seriesId);
+      const actions = getSessionActions(sessionId);
+      const title = `${ser ? ser.name : 'Meeting'} — ${formatShortDate(ses.date)}`;
+      const attendees = ses.attendees.length ? ses.attendees.join(', ') : 'None listed';
+      const decisions = ses.decisions || [];
+
+      const b = (t) => format === 'markdown' ? `**${t}**` : format === 'slack' ? `*${t}*` : t.toUpperCase();
+      const h1 = (t) => format === 'markdown' ? `# ${t}` : format === 'slack' ? `*${t}*` : `${t}\n${'='.repeat(t.length)}`;
+      const h2 = (t) => format === 'markdown' ? `## ${t}` : format === 'slack' ? `*${t}*` : `${t}\n${'-'.repeat(t.length)}`;
+
+      const lines = [];
+      lines.push(h1(title));
+      lines.push(`${b('Attendees:')} ${attendees}`);
+      lines.push('');
+
+      if (decisions.length) {
+        lines.push(h2('Key Decisions'));
+        decisions.forEach(d => lines.push(`- ${d.text}`));
+        lines.push('');
+      }
+
+      if (ses.notes && ses.notes.trim()) {
+        lines.push(h2('Meeting Notes'));
+        lines.push(ses.notes.trim());
+        lines.push('');
+      }
+
+      lines.push(h2(`Action Items (${actions.length})`));
+      if (!actions.length) {
+        lines.push('- No action items recorded.');
+      } else if (groupBy === 'owner') {
+        const groups = {};
+        actions.forEach(a => {
+          const k = a.owner || 'Unassigned';
+          (groups[k] = groups[k] || []).push(a);
+        });
+        Object.keys(groups).sort().forEach(owner => {
+          lines.push('');
+          lines.push(b(owner));
+          groups[owner].forEach(a => lines.push(formatRecapActionLine(a, sessionId, format, true)));
+        });
+      } else {
+        const order = ['blocked', 'in_progress', 'open', 'done'];
+        order.forEach(st => {
+          const list = actions.filter(a => a.status === st);
+          if (!list.length) return;
+          lines.push('');
+          lines.push(b(`${STATUS_META[st].label} (${list.length})`));
+          list.forEach(a => lines.push(formatRecapActionLine(a, sessionId, format, false)));
+        });
+      }
+
+      return lines.join('\n');
+    }
+
+    function formatRecapActionLine(a, sessionId, format, omitOwner) {
+      const check = a.status === 'done' ? '[x]' : '[ ]';
+      const meta = [];
+      if (!omitOwner) meta.push(`Owner: ${a.owner || 'Unassigned'}`);
+      if (a.dueDate) meta.push(`Due: ${formatShortDate(a.dueDate)}`);
+      if (a.priority === 'high') meta.push('High priority');
+      const carry = getCarryOverCount(a, sessionId);
+      if (carry > 0) meta.push(`Carried x${carry}`);
+      if (a.raisedBy) meta.push(`Raised by: ${a.raisedBy}`);
+      let line = format === 'markdown'
+        ? `- ${check} ${a.title} (${meta.join(' · ')})`
+        : `• ${a.status === 'done' ? '[Done] ' : ''}${a.title} (${meta.join(' | ')})`;
+      if (a.blocker) {
+        line += `\n  - Blocker: ${a.blocker}`;
+      }
+      return line;
+    }
+
+    function buildPersonFollowUp(person) {
+      const assigned = state.actions.filter(a => a.owner === person && a.status !== 'done');
+      const lines = [`Action items for ${person} (${assigned.length} open):`, ''];
+      if (!assigned.length) {
+        lines.push('No open actions.');
+      } else {
+        assigned.forEach(a => {
+          const ser = getSeries(a.seriesId);
+          const parts = [];
+          if (a.dueDate) parts.push(`Due ${formatShortDate(a.dueDate)}${isOverdue(a) ? ' [OVERDUE]' : ''}`);
+          if (a.priority === 'high') parts.push('High');
+          if (ser) parts.push(ser.name);
+          const carry = getCarryOverCount(a);
+          if (carry > 0) parts.push(`Carried x${carry}`);
+          lines.push(`- [ ] ${a.title}${parts.length ? ` (${parts.join(' · ')})` : ''}`);
+          if (a.blocker) lines.push(`  Blocker: ${a.blocker}`);
+        });
+      }
+      return lines.join('\n');
+    }
+
+    // =========================================================================
+    // CSV / JSON EXPORT & IMPORT
+    // =========================================================================
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    const SAVE_PREF_KEY = 'cadence_save_prefs_v1';
+
+    function loadSavePrefs() {
+      try {
+        const raw = localStorage.getItem(SAVE_PREF_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && ['json', 'markdown', 'csv'].includes(parsed.format) && ['series', 'session'].includes(parsed.scope)) {
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      return { format: 'json', scope: 'series' };
+    }
+
+    function persistSavePrefs(prefs) {
+      try { localStorage.setItem(SAVE_PREF_KEY, JSON.stringify(prefs)); } catch (e) {}
+    }
+
+    function sanitizeFilenamePart(name) {
+      return String(name || 'Meeting Series')
+        .replace(/[\/\\:*?"<>|]/g, '-')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function buildSeriesFilename(series, dateISO, format = 'json') {
+      const ext = format === 'markdown' ? 'md' : format === 'csv' ? 'csv' : 'json';
+      const title = sanitizeFilenamePart(series ? series.name : 'Meeting Series');
+      const datePart = dateISO || todayISO();
+      return `${title} - ${datePart}.${ext}`;
+    }
+
+    function buildSeriesMarkdown(series, sessionsToExport) {
+      const lines = [];
+      lines.push(`# ${series.name}`);
+      lines.push(`**Cadence:** ${formatSeriesCadence(series)}`);
+      if (series.defaultAttendees && series.defaultAttendees.length) {
+        lines.push(`**Default Attendees:** ${series.defaultAttendees.join(', ')}`);
+      }
+      lines.push('');
+
+      sessionsToExport.forEach((ses, idx) => {
+        if (idx > 0) lines.push('\n---\n');
+        lines.push(`## Session — ${formatShortDate(ses.date)} (${ses.date})`);
+        lines.push(`**Attendees:** ${ses.attendees.length ? ses.attendees.join(', ') : 'None listed'}`);
+        lines.push('');
+
+        if (ses.decisions && ses.decisions.length) {
+          lines.push('### Key Decisions');
+          ses.decisions.forEach(d => lines.push(`- ${d.text}`));
+          lines.push('');
+        }
+
+        if (ses.notes && ses.notes.trim()) {
+          lines.push('### Meeting Notes');
+          lines.push(ses.notes.trim());
+          lines.push('');
+        }
+
+        const sesActions = getSessionActions(ses.id);
+        lines.push(`### Action Items (${sesActions.length})`);
+        if (!sesActions.length) {
+          lines.push('- No action items recorded.');
+        } else {
+          sesActions.forEach(a => {
+            lines.push(formatRecapActionLine(a, ses.id, 'markdown', false));
+            if (a.notes && a.notes.trim()) {
+              lines.push(`  - Notes: ${a.notes.trim().replace(/\n+/g, ' ')}`);
+            }
+          });
+        }
+      });
+
+      return lines.join('\n');
+    }
+
+    function saveSeriesToFile(seriesId, { format = 'json', scope = 'series', sessionId = null } = {}) {
+      const series = getSeries(seriesId);
+      if (!series) return;
+      const allSeriesSessions = getSeriesSessions(seriesId);
+      const targetSession = (sessionId && getSession(sessionId)) || allSeriesSessions[0] || null;
+      const dateForFilename = targetSession ? targetSession.date : todayISO();
+      const sessionsToExport = (scope === 'session' && targetSession) ? [targetSession] : allSeriesSessions;
+      const actionsToExport = (scope === 'session' && targetSession)
+        ? getSessionActions(targetSession.id)
+        : state.actions.filter(a => a.seriesId === seriesId);
+
+      const filename = buildSeriesFilename(series, dateForFilename, format);
+      persistSavePrefs({ format, scope });
+
+      if (format === 'json') {
+        const payload = {
+          type: 'cadence_series_export',
+          version: 1,
+          scope,
+          exportedAt: new Date().toISOString(),
+          series,
+          sessions: sessionsToExport,
+          actions: actionsToExport
+        };
+        downloadFile(filename, JSON.stringify(payload, null, 2), 'application/json');
+      } else if (format === 'markdown') {
+        const md = buildSeriesMarkdown(series, sessionsToExport);
+        downloadFile(filename, md, 'text/markdown;charset=utf-8;');
+      } else if (format === 'csv') {
+        exportCSV(actionsToExport, filename, { silent: true });
+      }
+
+      showToast(`Saved "${filename}"`);
+    }
+
+    function exportJSON() {
+      downloadFile(`cadence-backup-${todayISO()}.json`, JSON.stringify(state, null, 2), 'application/json');
+      showToast('JSON backup downloaded');
+    }
+
+    function exportCSV(actions = state.actions, filename = `cadence-actions-${todayISO()}.csv`, { silent = false } = {}) {
+      const headers = ['Title', 'Series', 'Owner', 'Raised By', 'Status', 'Priority', 'Due Date', 'Carry-Over Count', 'Blocker', 'Notes'];
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const rows = actions.map(a => {
+        const ser = getSeries(a.seriesId);
+        return [
+          a.title,
+          ser ? ser.name : '',
+          a.owner || '',
+          a.raisedBy || '',
+          STATUS_META[a.status]?.label || a.status,
+          PRIORITY_META[a.priority]?.label || a.priority,
+          a.dueDate || '',
+          getCarryOverCount(a),
+          a.blocker || '',
+          a.notes || ''
+        ].map(esc).join(',');
+      });
+      downloadFile(filename, [headers.map(esc).join(','), ...rows].join('\n'), 'text/csv;charset=utf-8;');
+      if (!silent) {
+        showToast(`Exported ${actions.length} action${actions.length === 1 ? '' : 's'} to CSV`);
+      }
+    }
+
+    function mergeSingleSeriesExport(parsed) {
+      const incomingSeries = parsed.series;
+      const incomingSessions = Array.isArray(parsed.sessions) ? parsed.sessions : [];
+      const incomingActions = Array.isArray(parsed.actions) ? parsed.actions : [];
+
+      const existingIdx = state.series.findIndex(s => s.id === incomingSeries.id);
+      if (existingIdx >= 0) {
+        state.series[existingIdx] = incomingSeries;
+      } else {
+        state.series.push(incomingSeries);
+      }
+
+      incomingSessions.forEach(ses => {
+        const idx = state.sessions.findIndex(s => s.id === ses.id);
+        if (idx >= 0) state.sessions[idx] = ses;
+        else state.sessions.push(ses);
+      });
+
+      incomingActions.forEach(act => {
+        const idx = state.actions.findIndex(a => a.id === act.id);
+        if (idx >= 0) state.actions[idx] = act;
+        else state.actions.push(act);
+      });
+
+      state.isDemoData = false;
+      saveState();
+      ui.view = 'series';
+      ui.activeSeriesId = incomingSeries.id;
+      ui.activeSessionId = getLatestSessionId(incomingSeries.id);
+      closeModal();
+      render();
+      showToast(`Imported series "${incomingSeries.name}"`);
+    }
+
+    function importJSONFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && parsed.type === 'cadence_series_export' && parsed.series && parsed.series.id) {
+            mergeSingleSeriesExport(parsed);
+            return;
+          }
+          if (!parsed || !Array.isArray(parsed.series) || !Array.isArray(parsed.sessions) || !Array.isArray(parsed.actions)) {
+            throw new Error('Invalid backup structure');
+          }
+          state = parsed;
+          saveState();
+          ui.activeSeriesId = state.series[0]?.id || null;
+          ui.activeSessionId = ui.activeSeriesId ? getLatestSessionId(ui.activeSeriesId) : null;
+          ui.view = ui.activeSeriesId ? 'series' : 'all';
+          closeModal();
+          render();
+          showToast('Backup restored successfully');
+        } catch (err) {
+          showToast('Import failed: invalid JSON file');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // RENDERING: SIDEBAR
+    // =========================================================================
+    function renderSidebar() {
+      const openCount = state.actions.filter(a => a.status !== 'done').length;
+      const peopleCount = getAllPeople().length;
+
+      document.getElementById('badge-global-open').textContent = openCount;
+      document.getElementById('badge-people-count').textContent = peopleCount;
+
+      const navAll = document.getElementById('nav-all-actions');
+      const navPeople = document.getElementById('nav-people');
+      navAll.className = `w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm font-medium transition-colors ${
+        ui.view === 'all' ? 'bg-[var(--card)] text-[var(--foreground)] shadow-sm border border-[var(--border)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]'
+      }`;
+      navPeople.className = `w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm font-medium transition-colors ${
+        ui.view === 'people' ? 'bg-[var(--card)] text-[var(--foreground)] shadow-sm border border-[var(--border)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]'
+      }`;
+
+      const seriesEl = document.getElementById('sidebar-series-list');
+      if (!state.series.length) {
+        seriesEl.innerHTML = `<div class="px-2.5 py-2 text-xs text-[var(--muted-foreground)]">No series yet</div>`;
+      } else {
+        seriesEl.innerHTML = state.series.map(s => {
+          const active = ui.view === 'series' && ui.activeSeriesId === s.id;
+          const openInSeries = state.actions.filter(a => a.seriesId === s.id && a.status !== 'done').length;
+          return `
+            <button onclick="setView('series', '${s.id}')" class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-sm transition-colors ${
+              active ? 'bg-[var(--card)] text-[var(--foreground)] font-medium shadow-sm border border-[var(--border)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]'
+            }">
+              <span class="flex items-center gap-2 min-w-0">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:${escapeHtml(s.color || '#2563eb')}"></span>
+                <span class="truncate">${escapeHtml(s.name)}</span>
+              </span>
+              ${openInSeries > 0 ? `<span class="text-xs tabular-nums px-1.5 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--muted-foreground)] shrink-0">${openInSeries}</span>` : ''}
+            </button>
+          `;
+        }).join('');
+      }
+
+      const demoBanner = document.getElementById('demo-banner');
+      if (state.isDemoData) {
+        demoBanner.classList.remove('hidden');
+      } else {
+        demoBanner.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // RENDERING: ACTION ROW (SHARED)
+    // =========================================================================
+    function renderActionRow(action, { showSeries = false, sessionId = null } = {}) {
+      const carry = getCarryOverCount(action, sessionId);
+      const overdue = isOverdue(action);
+      const st = STATUS_META[action.status] || STATUS_META.open;
+      const pr = PRIORITY_META[action.priority] || PRIORITY_META.medium;
+      const ser = showSeries ? getSeries(action.seriesId) : null;
+      const isDone = action.status === 'done';
+
+      return `
+        <div class="group row-hover px-3.5 py-2.5 border-b border-[var(--border)] last:border-b-0 transition-colors">
+          <div class="flex items-start gap-3">
+            <!-- Quick Done Checkbox -->
+            <button onclick="updateAction('${action.id}', { status: '${isDone ? 'open' : 'done'}' })" title="${isDone ? 'Reopen action' : 'Mark done'}" class="mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
+              isDone
+                ? 'bg-[var(--success)] border-[var(--success)] text-white'
+                : 'border-[var(--muted-foreground)]/50 hover:border-[var(--primary)]'
+            }">
+              ${isDone ? `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>` : ''}
+            </button>
+
+            <!-- Main Content -->
+            <div class="flex-1 min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <button onclick="openDrawer('${action.id}')" class="text-left text-sm font-medium leading-snug hover:text-[var(--primary)] transition-colors ${isDone ? 'line-through text-[var(--muted-foreground)]' : 'text-[var(--foreground)]'}">
+                  ${escapeHtml(action.title)}
+                </button>
+                ${carry > 0 ? `
+                  <span title="Carried over across ${carry} previous session${carry > 1 ? 's' : ''}" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-medium tabular-nums ${carry >= 2 ? 'badge-carry-high' : 'badge-carry'}">
+                    ↻ ×${carry}
+                  </span>
+                ` : ''}
+                ${ser ? `
+                  <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs bg-[var(--secondary)] text-[var(--muted-foreground)]">
+                    <span class="w-1.5 h-1.5 rounded-full" style="background:${escapeHtml(ser.color)}"></span>
+                    ${escapeHtml(ser.name)}
+                  </span>
+                ` : ''}
+              </div>
+
+              <!-- Secondary metadata row -->
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--muted-foreground)]">
+                <!-- Status Pill (click to cycle) -->
+                <button onclick="cycleActionStatus('${action.id}')" title="Click to change status" class="px-1.5 py-0.5 rounded font-medium ${st.badge} hover:opacity-85 transition-opacity">
+                  ${st.short}
+                </button>
+
+                <!-- Priority (click to cycle) -->
+                <button onclick="cycleActionPriority('${action.id}')" title="Click to change priority" class="inline-flex items-center gap-1 hover:text-[var(--foreground)] transition-colors">
+                  <span class="w-2 h-2 rounded-full" style="background:${pr.dot}"></span>
+                  <span>${pr.label}</span>
+                </button>
+
+                <!-- Owner -->
+                <span class="inline-flex items-center gap-1">
+                  <svg class="w-3.5 h-3.5 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  <span class="${action.owner ? 'text-[var(--foreground)] font-medium' : 'italic'}">${escapeHtml(action.owner || 'Unassigned')}</span>
+                </span>
+
+                <!-- Due Date -->
+                <span class="inline-flex items-center gap-1 tabular-nums ${overdue ? 'text-[var(--error)] font-medium' : ''}">
+                  <svg class="w-3.5 h-3.5 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                  <span>${action.dueDate ? formatShortDate(action.dueDate) : 'No due date'}${overdue ? ' · Overdue' : ''}</span>
+                </span>
+
+                <!-- Raised By -->
+                ${action.raisedBy ? `<span class="hidden sm:inline">Raised by ${escapeHtml(action.raisedBy)}</span>` : ''}
+
+                <!-- Notes indicator -->
+                ${action.notes && action.notes.trim() ? `
+                  <span title="Has notes" class="inline-flex items-center gap-0.5 text-[var(--muted-foreground)]">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                  </span>
+                ` : ''}
+              </div>
+
+              <!-- Blocker Callout -->
+              ${action.blocker && action.blocker.trim() ? `
+                <div class="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs badge-blocked max-w-full">
+                  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                  <span class="truncate">Blocked: ${escapeHtml(action.blocker)}</span>
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Edit / Details Button -->
+            <button onclick="openDrawer('${action.id}')" title="Edit details" class="no-print shrink-0 px-2 py-1 rounded-md text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] opacity-70 group-hover:opacity-100 transition-all">
+              Details
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // RENDERING: MEETING SERIES WORKSPACE VIEW
+    // =========================================================================
+    function renderSeriesView() {
+      const series = getSeries(ui.activeSeriesId);
+      if (!series) {
+        return `
+          <div class="py-16 text-center space-y-3">
+            <h1 class="text-lg font-semibold">No meeting series selected</h1>
+            <p class="text-sm text-[var(--muted-foreground)]">Create a recurring meeting series to start capturing actions with automatic carry-over.</p>
+            <button onclick="openNewSeriesModal()" class="px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-medium">Create Meeting Series</button>
+          </div>
+        `;
+      }
+
+      const sessions = getSeriesSessions(series.id);
+      let session = getSession(ui.activeSessionId);
+      if (!session || session.seriesId !== series.id) {
+        session = sessions[0] || null;
+        ui.activeSessionId = session ? session.id : null;
+      }
+
+      const openInSeries = state.actions.filter(a => a.seriesId === series.id && a.status !== 'done').length;
+      const allSessionActions = session ? getSessionActions(session.id) : [];
+
+      const filteredActions = allSessionActions.filter(a => {
+        if (ui.sessionFilter === 'open') return a.status !== 'done';
+        if (ui.sessionFilter === 'blocked') return a.status === 'blocked' || Boolean(a.blocker);
+        if (ui.sessionFilter === 'carried') return getCarryOverCount(a, session.id) > 0;
+        if (ui.sessionFilter === 'done') return a.status === 'done';
+        return true;
+      }).sort((a, b) => {
+        if ((a.status === 'done') !== (b.status === 'done')) return a.status === 'done' ? 1 : -1;
+        return (PRIORITY_META[b.priority]?.rank || 0) - (PRIORITY_META[a.priority]?.rank || 0);
+      });
+
+      const isLatestSession = session && sessions[0] && session.id === sessions[0].id;
+      const carriedCount = session ? allSessionActions.filter(a => getCarryOverCount(a, session.id) > 0).length : 0;
+      const blockedCount = allSessionActions.filter(a => a.status === 'blocked' || Boolean(a.blocker)).length;
+      const openSessionCount = allSessionActions.filter(a => a.status !== 'done').length;
+      const doneSessionCount = allSessionActions.filter(a => a.status === 'done').length;
+
+      document.getElementById('mobile-header-title').textContent = series.name;
+
+      return `
+        <!-- Header -->
+        <div class="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
+          <div class="min-w-0 space-y-1">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${escapeHtml(series.color)}"></span>
+              <h1 class="text-xl font-semibold tracking-tight truncate">${escapeHtml(series.name)}</h1>
+              <button onclick="openSeriesModal('${series.id}')" title="Edit series name, cadence &amp; scheduled days" class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-medium transition-colors">
+                <span>${escapeHtml(formatSeriesCadence(series))}</span>
+                <svg class="w-3 h-3 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              </button>
+            </div>
+            ${session ? `
+              <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)]">
+                <label class="inline-flex items-center gap-1.5">
+                  <span>Session:</span>
+                  <select onchange="selectSession(this.value)" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium text-xs cursor-pointer">
+                    ${sessions.map((s, i) => `
+                      <option value="${s.id}" ${s.id === session.id ? 'selected' : ''}>
+                        ${formatShortDate(s.date)}${i === 0 ? ' (Latest)' : ''}
+                      </option>
+                    `).join('')}
+                  </select>
+                </label>
+                <input type="date" value="${session.date}" onchange="updateSession('${session.id}', { date: this.value }, { rerender: true })" title="Change session date" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs tabular-nums" />
+                ${!isLatestSession ? `<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)]">Historical Session</span>` : ''}
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button onclick="promptNewSession('${series.id}')" title="Start a new session and carry over ${openInSeries} open actions" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90 transition-opacity flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              New Session${openInSeries > 0 ? ` (↻ ${openInSeries})` : ''}
+            </button>
+            ${session ? `
+              <button onclick="openSaveSeriesModal('${series.id}', '${session.id}')" title="Save series to file (${escapeHtml(buildSeriesFilename(series, session.date, loadSavePrefs().format))})" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-xs font-medium transition-colors flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                Save File
+              </button>
+              <button onclick="openRecapModal('${session.id}')" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-xs font-medium transition-colors flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                Copy Recap
+              </button>
+              <button onclick="window.print()" title="Print / Save as PDF" class="p-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              </button>
+            ` : ''}
+            <button onclick="deleteSeries('${series.id}')" title="Delete series" class="p-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:text-[var(--error)] text-[var(--muted-foreground)] transition-colors">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>
+          </div>
+        </div>
+
+        ${session ? `
+          <!-- Print-Only Minutes Header & Table -->
+          <div class="print-only space-y-4">
+            <div style="border-bottom: 2px solid #111827; padding-bottom: 8px;">
+              <h1 style="font-size: 20px; font-weight: 700; margin: 0;">${escapeHtml(series.name)} — Meeting Minutes</h1>
+              <div style="margin-top: 4px; color: #4b5563;">Date: ${formatShortDate(session.date)} · Cadence: ${escapeHtml(formatSeriesCadence(series))}</div>
+              <div style="margin-top: 2px; color: #4b5563;">Attendees: ${escapeHtml(session.attendees.join(', ') || 'None listed')}</div>
+            </div>
+            ${(session.decisions || []).length ? `
+              <div>
+                <h2 style="font-size: 14px; font-weight: 600; margin: 0 0 6px 0;">Key Decisions</h2>
+                <ul style="margin: 0; padding-left: 18px;">
+                  ${session.decisions.map(d => `<li>${escapeHtml(d.text)}</li>`).join('')}
+                </ul>
+              </div>
+            ` : ''}
+            ${session.notes && session.notes.trim() ? `
+              <div>
+                <h2 style="font-size: 14px; font-weight: 600; margin: 0 0 6px 0;">Meeting Notes</h2>
+                <div style="white-space: pre-wrap;">${escapeHtml(session.notes)}</div>
+              </div>
+            ` : ''}
+            <div>
+              <h2 style="font-size: 14px; font-weight: 600; margin: 0 0 6px 0;">Action Items (${allSessionActions.length})</h2>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Action</th>
+                    <th>Owner</th>
+                    <th>Raised By</th>
+                    <th>Due</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Blocker / Carry</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${allSessionActions.map(a => {
+                    const c = getCarryOverCount(a, session.id);
+                    return `
+                      <tr>
+                        <td><strong>${escapeHtml(a.title)}</strong>${a.notes ? `<div style="color:#4b5563;margin-top:2px;">${escapeHtml(a.notes)}</div>` : ''}</td>
+                        <td>${escapeHtml(a.owner || '—')}</td>
+                        <td>${escapeHtml(a.raisedBy || '—')}</td>
+                        <td>${a.dueDate ? formatShortDate(a.dueDate) : '—'}</td>
+                        <td>${PRIORITY_META[a.priority]?.label || a.priority}</td>
+                        <td>${STATUS_META[a.status]?.label || a.status}</td>
+                        <td>${a.blocker ? `Blocked: ${escapeHtml(a.blocker)}` : ''}${c > 0 ? `${a.blocker ? ' · ' : ''}Carried ×${c}` : ''}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Attendees Strip -->
+          <div class="no-print flex flex-wrap items-center gap-1.5 text-xs">
+            <span class="text-[var(--muted-foreground)] font-medium mr-1">Attendees:</span>
+            ${session.attendees.map(att => `
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">
+                <span>${escapeHtml(att)}</span>
+                <button onclick="removeSessionAttendee('${session.id}', '${escapeHtml(att).replace(/'/g, "\\'")}')" title="Remove attendee" class="text-[var(--muted-foreground)] hover:text-[var(--error)]">×</button>
+              </span>
+            `).join('')}
+            <form onsubmit="event.preventDefault(); const inp = this.querySelector('input'); addSessionAttendee('${session.id}', inp.value); inp.value='';" class="inline-flex items-center">
+              <input type="text" list="people-datalist" placeholder="+ Add attendee" class="w-28 focus:w-36 transition-all px-2 py-0.5 rounded-full border border-dashed border-[var(--border)] focus:border-[var(--primary)] focus:outline-none text-xs" />
+            </form>
+          </div>
+
+          <!-- Quick-Capture Command Bar -->
+          <div class="no-print bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 shadow-sm space-y-2">
+            <form onsubmit="event.preventDefault(); const inp = document.getElementById('quick-capture-input'); addActionFromQuickCapture('${series.id}', '${session.id}', inp.value);" class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <input
+                id="quick-capture-input"
+                type="text"
+                value="${escapeHtml(ui.quickCaptureDraft)}"
+                oninput="ui.quickCaptureDraft = this.value; updateQuickCapturePreview(this.value);"
+                placeholder='Capture action… e.g. Send Q4 deck @Alex !high due:fri by:Maya blk:"Waiting on design"'
+                class="flex-1 text-sm focus:outline-none min-w-0"
+                autocomplete="off"
+              />
+              <button type="submit" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90 shrink-0">
+                Add
+              </button>
+            </form>
+            <div id="quick-capture-preview" class="flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
+              ${renderQuickCapturePreviewHtml(ui.quickCaptureDraft)}
+            </div>
+          </div>
+
+          <!-- Actions Card -->
+          <section class="no-print bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+            <div class="px-3.5 py-2.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
+                ${[
+                  { id: 'all', label: `All (${allSessionActions.length})` },
+                  { id: 'open', label: `Open (${openSessionCount})` },
+                  { id: 'blocked', label: `Blocked (${blockedCount})` },
+                  { id: 'carried', label: `Carried Over (${carriedCount})` },
+                  { id: 'done', label: `Done (${doneSessionCount})` }
+                ].map(tab => `
+                  <button onclick="ui.sessionFilter='${tab.id}'; render();" class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                    ui.sessionFilter === tab.id
+                      ? 'bg-[var(--primary)] text-[var(--primary-foreground)]'
+                      : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]'
+                  }">
+                    ${tab.label}
+                  </button>
+                `).join('')}
+              </div>
+              <span class="text-xs text-[var(--muted-foreground)] hidden sm:inline">Click status or priority to cycle · Click title for details</span>
+            </div>
+
+            ${filteredActions.length
+              ? `<div>${filteredActions.map(a => renderActionRow(a, { sessionId: session.id })).join('')}</div>`
+              : `<div class="py-10 text-center text-sm text-[var(--muted-foreground)]">
+                  ${allSessionActions.length ? 'No actions match this filter.' : 'No actions captured in this session yet. Type above and press Enter.'}
+                </div>`
+            }
+          </section>
+
+          <!-- Meeting Notes & Key Decisions Pad -->
+          <section class="no-print bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+            <button onclick="ui.sessionNotesExpanded = !ui.sessionNotesExpanded; render();" class="w-full px-4 py-2.5 flex items-center justify-between text-left border-b border-[var(--border)] hover:bg-[var(--secondary)]/50 transition-colors">
+              <span class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)] flex items-center gap-2">
+                <span>Notes &amp; Key Decisions</span>
+                <span class="font-normal normal-case">(${(session.decisions || []).length} decision${(session.decisions || []).length === 1 ? '' : 's'})</span>
+              </span>
+              <span class="text-xs text-[var(--muted-foreground)]">${ui.sessionNotesExpanded ? 'Hide' : 'Show'}</span>
+            </button>
+
+            ${ui.sessionNotesExpanded ? `
+              <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[var(--border)]">
+                <!-- Meeting Notes -->
+                <div class="p-3.5 space-y-1.5">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-medium text-[var(--foreground)]">Meeting Notes</span>
+                    <span id="notes-saved-ind" class="text-[var(--muted-foreground)]">Auto-saved</span>
+                  </div>
+                  <textarea
+                    rows="5"
+                    oninput="updateSession('${session.id}', { notes: this.value }); const el = document.getElementById('notes-saved-ind'); if(el) el.textContent = 'Saved';"
+                    placeholder="Capture discussion context, links, or agenda notes…"
+                    class="w-full text-sm resize-y rounded-lg border border-[var(--border)] p-2.5 focus:outline-none focus:border-[var(--primary)] bg-[var(--background)]/40"
+                  >${escapeHtml(session.notes || '')}</textarea>
+                </div>
+
+                <!-- Key Decisions -->
+                <div class="p-3.5 space-y-2.5">
+                  <div class="text-xs font-medium text-[var(--foreground)]">Key Decisions</div>
+                  <div class="space-y-1.5">
+                    ${(session.decisions || []).length
+                      ? session.decisions.map(d => `
+                          <div class="flex items-start justify-between gap-2 text-sm px-2.5 py-1.5 rounded-lg bg-[var(--secondary)]/60">
+                            <span class="leading-snug">• ${escapeHtml(d.text)}</span>
+                            <button onclick="removeSessionDecision('${session.id}', '${d.id}')" class="text-[var(--muted-foreground)] hover:text-[var(--error)] text-xs shrink-0">×</button>
+                          </div>
+                        `).join('')
+                      : `<div class="text-xs text-[var(--muted-foreground)]">No decisions logged yet.</div>`
+                    }
+                  </div>
+                  <form onsubmit="event.preventDefault(); const inp = this.querySelector('input'); addSessionDecision('${session.id}', inp.value); inp.value='';" class="flex items-center gap-2">
+                    <input type="text" placeholder="Log a decision and press Enter…" class="flex-1 text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]" />
+                    <button type="submit" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] text-xs font-medium">Add</button>
+                  </form>
+                </div>
+              </div>
+            ` : ''}
+          </section>
+        ` : ''}
+      `;
+    }
+
+    function renderQuickCapturePreviewHtml(raw) {
+      if (!raw || !raw.trim()) {
+        return `<span>Shorthand: <code class="px-1 py-0.5 rounded bg-[var(--secondary)]">@owner</code> <code class="px-1 py-0.5 rounded bg-[var(--secondary)]">!high</code> <code class="px-1 py-0.5 rounded bg-[var(--secondary)]">due:fri</code> <code class="px-1 py-0.5 rounded bg-[var(--secondary)]">by:requester</code> <code class="px-1 py-0.5 rounded bg-[var(--secondary)]">blk:"blocker"</code></span>`;
+      }
+      const p = parseQuickCapture(raw);
+      const chips = [];
+      if (p.owner) chips.push(`<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)]">Owner: <strong>${escapeHtml(p.owner)}</strong></span>`);
+      if (p.priority !== 'medium') chips.push(`<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)]">Priority: <strong>${PRIORITY_META[p.priority].label}</strong></span>`);
+      if (p.dueDate) chips.push(`<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)]">Due: <strong>${formatShortDate(p.dueDate)}</strong></span>`);
+      if (p.raisedBy) chips.push(`<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)]">Raised by: <strong>${escapeHtml(p.raisedBy)}</strong></span>`);
+      if (p.blocker) chips.push(`<span class="px-1.5 py-0.5 rounded badge-blocked">Blocker: <strong>${escapeHtml(p.blocker)}</strong></span>`);
+      return chips.length
+        ? `<span class="text-[var(--muted-foreground)]">Detected:</span> ${chips.join(' ')}`
+        : `<span>Press <strong>Enter</strong> to add action</span>`;
+    }
+
+    function updateQuickCapturePreview(val) {
+      const el = document.getElementById('quick-capture-preview');
+      if (el) el.innerHTML = renderQuickCapturePreviewHtml(val);
+    }
+
+    // =========================================================================
+    // RENDERING: GLOBAL "ALL ACTIONS" VIEW
+    // =========================================================================
+    function getFilteredGlobalActions() {
+      const f = ui.globalFilters;
+      const q = f.search.trim().toLowerCase();
+      return state.actions.filter(a => {
+        if (f.status === 'active' && a.status === 'done') return false;
+        if (f.status !== 'all' && f.status !== 'active' && a.status !== f.status) return false;
+        if (f.seriesId !== 'all' && a.seriesId !== f.seriesId) return false;
+        if (f.owner !== 'all' && (a.owner || 'Unassigned') !== f.owner) return false;
+        if (f.priority !== 'all' && a.priority !== f.priority) return false;
+        if (f.overdueOnly && !isOverdue(a)) return false;
+        if (f.carriedOnly && getCarryOverCount(a) === 0) return false;
+        if (q) {
+          const hay = `${a.title} ${a.owner} ${a.raisedBy} ${a.blocker} ${a.notes}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }).sort((a, b) => {
+        if (f.sortBy === 'priority') return (PRIORITY_META[b.priority]?.rank || 0) - (PRIORITY_META[a.priority]?.rank || 0);
+        if (f.sortBy === 'carry') return getCarryOverCount(b) - getCarryOverCount(a);
+        if (f.sortBy === 'updated') return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+        // default: dueDate ascending (empty last)
+        if (!a.dueDate && !b.dueDate) return 0;
+        if (!a.dueDate) return 1;
+        if (!b.dueDate) return -1;
+        return a.dueDate.localeCompare(b.dueDate);
+      });
+    }
+
+    function renderAllActionsView() {
+      document.getElementById('mobile-header-title').textContent = 'All Actions';
+      const f = ui.globalFilters;
+      const openActions = state.actions.filter(a => a.status !== 'done');
+      const overdueCount = openActions.filter(isOverdue).length;
+      const blockedCount = openActions.filter(a => a.status === 'blocked' || Boolean(a.blocker)).length;
+      const carriedCount = openActions.filter(a => getCarryOverCount(a) > 0).length;
+      const filtered = getFilteredGlobalActions();
+      const people = getAllPeople();
+
+      return `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
+          <div>
+            <h1 class="text-xl font-semibold tracking-tight">All Actions</h1>
+            <p class="text-xs text-[var(--muted-foreground)]">Unified tracker across every meeting series</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="exportCSV(getFilteredGlobalActions(), 'cadence-filtered-actions-${todayISO()}.csv')" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-xs font-medium transition-colors">
+              Export CSV (${filtered.length})
+            </button>
+          </div>
+        </div>
+
+        <!-- Compact Metrics Strip (clickable quick filters) -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <button onclick="ui.globalFilters.status='active'; ui.globalFilters.overdueOnly=false; ui.globalFilters.carriedOnly=false; render();" class="text-left p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] transition-colors">
+            <div class="text-xs text-[var(--muted-foreground)]">Open Actions</div>
+            <div class="text-xl font-semibold tabular-nums mt-0.5">${openActions.length}</div>
+          </button>
+          <button onclick="ui.globalFilters.status='active'; ui.globalFilters.overdueOnly=!ui.globalFilters.overdueOnly; ui.globalFilters.carriedOnly=false; render();" class="text-left p-3 rounded-xl bg-[var(--card)] border ${f.overdueOnly ? 'border-[var(--error)]' : 'border-[var(--border)]'} hover:border-[var(--error)] transition-colors">
+            <div class="text-xs text-[var(--muted-foreground)]">Overdue</div>
+            <div class="text-xl font-semibold tabular-nums mt-0.5 ${overdueCount > 0 ? 'text-[var(--error)]' : ''}">${overdueCount}</div>
+          </button>
+          <button onclick="ui.globalFilters.status = ui.globalFilters.status==='blocked' ? 'active' : 'blocked'; ui.globalFilters.overdueOnly=false; ui.globalFilters.carriedOnly=false; render();" class="text-left p-3 rounded-xl bg-[var(--card)] border ${f.status==='blocked' ? 'border-[var(--error)]' : 'border-[var(--border)]'} hover:border-[var(--error)] transition-colors">
+            <div class="text-xs text-[var(--muted-foreground)]">Blocked</div>
+            <div class="text-xl font-semibold tabular-nums mt-0.5 ${blockedCount > 0 ? 'text-[var(--error)]' : ''}">${blockedCount}</div>
+          </button>
+          <button onclick="ui.globalFilters.status='active'; ui.globalFilters.carriedOnly=!ui.globalFilters.carriedOnly; ui.globalFilters.overdueOnly=false; render();" class="text-left p-3 rounded-xl bg-[var(--card)] border ${f.carriedOnly ? 'border-[var(--warning)]' : 'border-[var(--border)]'} hover:border-[var(--warning)] transition-colors">
+            <div class="text-xs text-[var(--muted-foreground)]">Carried Over</div>
+            <div class="text-xl font-semibold tabular-nums mt-0.5 ${carriedCount > 0 ? 'text-[var(--warning)]' : ''}">${carriedCount}</div>
+          </button>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value="${escapeHtml(f.search)}"
+            oninput="ui.globalFilters.search = this.value; render();"
+            placeholder="Search actions, owners, blockers, notes…"
+            class="flex-1 min-w-[180px] text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]"
+          />
+          <select onchange="ui.globalFilters.seriesId = this.value; render();" class="text-xs px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+            <option value="all">All Series</option>
+            ${state.series.map(s => `<option value="${s.id}" ${f.seriesId === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+          </select>
+          <select onchange="ui.globalFilters.owner = this.value; render();" class="text-xs px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+            <option value="all">All Owners</option>
+            <option value="Unassigned" ${f.owner === 'Unassigned' ? 'selected' : ''}>Unassigned</option>
+            ${people.map(p => `<option value="${escapeHtml(p)}" ${f.owner === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}
+          </select>
+          <select onchange="ui.globalFilters.status = this.value; render();" class="text-xs px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+            <option value="active" ${f.status === 'active' ? 'selected' : ''}>Active (Not Done)</option>
+            <option value="all" ${f.status === 'all' ? 'selected' : ''}>All Statuses</option>
+            <option value="open" ${f.status === 'open' ? 'selected' : ''}>Open</option>
+            <option value="in_progress" ${f.status === 'in_progress' ? 'selected' : ''}>In Progress</option>
+            <option value="blocked" ${f.status === 'blocked' ? 'selected' : ''}>Blocked</option>
+            <option value="done" ${f.status === 'done' ? 'selected' : ''}>Done</option>
+          </select>
+          <select onchange="ui.globalFilters.priority = this.value; render();" class="text-xs px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+            <option value="all">All Priorities</option>
+            <option value="high" ${f.priority === 'high' ? 'selected' : ''}>High</option>
+            <option value="medium" ${f.priority === 'medium' ? 'selected' : ''}>Medium</option>
+            <option value="low" ${f.priority === 'low' ? 'selected' : ''}>Low</option>
+          </select>
+          <select onchange="ui.globalFilters.sortBy = this.value; render();" class="text-xs px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+            <option value="dueDate" ${f.sortBy === 'dueDate' ? 'selected' : ''}>Sort: Due Date</option>
+            <option value="priority" ${f.sortBy === 'priority' ? 'selected' : ''}>Sort: Priority</option>
+            <option value="carry" ${f.sortBy === 'carry' ? 'selected' : ''}>Sort: Carry-Over</option>
+            <option value="updated" ${f.sortBy === 'updated' ? 'selected' : ''}>Sort: Updated</option>
+          </select>
+        </div>
+
+        <!-- Results List -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          ${filtered.length
+            ? filtered.map(a => renderActionRow(a, { showSeries: true })).join('')
+            : `<div class="py-12 text-center text-sm text-[var(--muted-foreground)]">No actions match the current filters.</div>`
+          }
+        </section>
+      `;
+    }
+
+    // =========================================================================
+    // RENDERING: BY-PERSON VIEW
+    // =========================================================================
+    function renderPeopleView() {
+      document.getElementById('mobile-header-title').textContent = 'By Person';
+      const people = getAllPeople();
+      if (!ui.selectedPerson || !people.includes(ui.selectedPerson)) {
+        ui.selectedPerson = people[0] || null;
+      }
+
+      if (!people.length) {
+        return `
+          <div class="py-16 text-center space-y-2">
+            <h1 class="text-lg font-semibold">No teammates yet</h1>
+            <p class="text-sm text-[var(--muted-foreground)]">Assign owners, requesters, or meeting attendees and they will appear here automatically.</p>
+          </div>
+        `;
+      }
+
+      const sel = ui.selectedPerson;
+      const assigned = state.actions.filter(a => a.owner === sel);
+      const assignedOpen = assigned.filter(a => a.status !== 'done');
+      const assignedDone = assigned.filter(a => a.status === 'done');
+      const raised = state.actions.filter(a => a.raisedBy === sel && a.owner !== sel);
+
+      return `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
+          <div>
+            <h1 class="text-xl font-semibold tracking-tight">By Person</h1>
+            <p class="text-xs text-[var(--muted-foreground)]">Review open commitments and requested follow-ups per teammate</p>
+          </div>
+          ${sel ? `
+            <button onclick="copyText(buildPersonFollowUp('${escapeHtml(sel).replace(/'/g, "\\'")}'), 'Copied follow-up list for ${escapeHtml(sel).replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90 transition-opacity">
+              Copy Follow-Up for ${escapeHtml(sel)}
+            </button>
+          ` : ''}
+        </div>
+
+        <!-- Person Selector Pills -->
+        <div class="flex flex-wrap gap-2">
+          ${people.map(p => {
+            const openCnt = state.actions.filter(a => a.owner === p && a.status !== 'done').length;
+            const overdueCnt = state.actions.filter(a => a.owner === p && isOverdue(a)).length;
+            const active = p === sel;
+            return `
+              <button onclick="ui.selectedPerson='${escapeHtml(p).replace(/'/g, "\\'")}'; render();" class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors flex items-center gap-2 ${
+                active
+                  ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+                  : 'bg-[var(--card)] border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)]'
+              }">
+                <span>${escapeHtml(p)}</span>
+                <span class="tabular-nums opacity-80">${openCnt} open${overdueCnt > 0 ? ` · ${overdueCnt} late` : ''}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        <!-- Assigned To Person -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between">
+            <span class="text-sm font-semibold">Assigned to ${escapeHtml(sel)}</span>
+            <span class="text-xs text-[var(--muted-foreground)] tabular-nums">${assignedOpen.length} open · ${assignedDone.length} done</span>
+          </div>
+          ${assigned.length
+            ? [...assignedOpen, ...assignedDone].map(a => renderActionRow(a, { showSeries: true })).join('')
+            : `<div class="py-8 text-center text-sm text-[var(--muted-foreground)]">No actions assigned to ${escapeHtml(sel)}.</div>`
+          }
+        </section>
+
+        <!-- Raised By Person -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between">
+            <span class="text-sm font-semibold">Raised by ${escapeHtml(sel)} (owned by others)</span>
+            <span class="text-xs text-[var(--muted-foreground)] tabular-nums">${raised.length}</span>
+          </div>
+          ${raised.length
+            ? raised.map(a => renderActionRow(a, { showSeries: true })).join('')
+            : `<div class="py-8 text-center text-sm text-[var(--muted-foreground)]">No actions raised by ${escapeHtml(sel)} for others.</div>`
+          }
+        </section>
+      `;
+    }
+
+    // =========================================================================
+    // DETAIL DRAWER
+    // =========================================================================
+    function openDrawer(actionId) {
+      ui.drawerActionId = actionId;
+      renderDrawer();
+      document.getElementById('detail-drawer-wrap').classList.remove('hidden');
+    }
+
+    function closeDrawer() {
+      ui.drawerActionId = null;
+      document.getElementById('detail-drawer-wrap').classList.add('hidden');
+    }
+
+    function renderDrawer() {
+      const wrap = document.getElementById('detail-drawer');
+      const a = state.actions.find(x => x.id === ui.drawerActionId);
+      if (!a) return;
+
+      const ser = getSeries(a.seriesId);
+      const carry = getCarryOverCount(a);
+      const urls = extractUrls(a.notes);
+      const historySessions = (a.sessionIds || []).map(id => getSession(id)).filter(Boolean);
+
+      wrap.innerHTML = `
+        <div class="h-14 px-4 flex items-center justify-between border-b border-[var(--border)] shrink-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-sm font-semibold truncate">Action Details</span>
+            ${carry > 0 ? `<span class="px-1.5 py-0.5 rounded text-xs font-medium ${carry >= 2 ? 'badge-carry-high' : 'badge-carry'}">Carried ×${carry}</span>` : ''}
+          </div>
+          <button onclick="closeDrawer()" class="p-1.5 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4 space-y-4">
+          <!-- Title -->
+          <div class="space-y-1">
+            <label class="text-xs font-medium text-[var(--muted-foreground)]">Action Title</label>
+            <textarea
+              rows="2"
+              onchange="updateAction('${a.id}', { title: this.value.trim() || 'Untitled action' })"
+              class="w-full text-sm font-medium px-3 py-2 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--primary)] resize-none"
+            >${escapeHtml(a.title)}</textarea>
+          </div>
+
+          <!-- Status & Priority -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label class="text-xs font-medium text-[var(--muted-foreground)]">Status</label>
+              <select onchange="updateAction('${a.id}', { status: this.value }); renderDrawer();" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+                ${STATUS_ORDER.map(st => `<option value="${st}" ${a.status === st ? 'selected' : ''}>${STATUS_META[st].label}</option>`).join('')}
+              </select>
+            </div>
+            <div class="space-y-1">
+              <label class="text-xs font-medium text-[var(--muted-foreground)]">Priority</label>
+              <select onchange="updateAction('${a.id}', { priority: this.value }); renderDrawer();" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+                ${PRIORITY_ORDER.map(pr => `<option value="${pr}" ${a.priority === pr ? 'selected' : ''}>${PRIORITY_META[pr].label}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <!-- Owner & Raised By -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label class="text-xs font-medium text-[var(--muted-foreground)]">Owner / Assignee</label>
+              <input type="text" list="people-datalist" value="${escapeHtml(a.owner || '')}" placeholder="Unassigned" onchange="updateAction('${a.id}', { owner: this.value.trim() })" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]" />
+            </div>
+            <div class="space-y-1">
+              <label class="text-xs font-medium text-[var(--muted-foreground)]">Raised By / Requester</label>
+              <input type="text" list="people-datalist" value="${escapeHtml(a.raisedBy || '')}" placeholder="Optional" onchange="updateAction('${a.id}', { raisedBy: this.value.trim() })" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]" />
+            </div>
+          </div>
+
+          <!-- Due Date & Series -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label class="text-xs font-medium text-[var(--muted-foreground)]">Due Date</label>
+              <input type="date" value="${a.dueDate || ''}" onchange="updateAction('${a.id}', { dueDate: this.value })" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-[var(--border)] tabular-nums focus:outline-none focus:border-[var(--primary)]" />
+            </div>
+            <div class="space-y-1">
+              <label class="text-xs font-medium text-[var(--muted-foreground)]">Meeting Series</label>
+              <div class="text-sm px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--muted-foreground)] truncate">
+                ${escapeHtml(ser ? ser.name : 'Unknown')}
+              </div>
+            </div>
+          </div>
+
+          <!-- Blocker / Waiting On -->
+          <div class="space-y-1">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-medium text-[var(--muted-foreground)]">Blocker / Waiting On</label>
+              ${a.blocker && a.status !== 'blocked' ? `<button onclick="updateAction('${a.id}', { status: 'blocked' }); renderDrawer();" class="text-xs text-[var(--error)] hover:underline">Mark as Blocked</button>` : ''}
+            </div>
+            <input type="text" value="${escapeHtml(a.blocker || '')}" placeholder="What or who is this waiting on?" onchange="updateAction('${a.id}', { blocker: this.value.trim() }); renderDrawer();" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]" />
+          </div>
+
+          <!-- Notes & Context -->
+          <div class="space-y-1">
+            <label class="text-xs font-medium text-[var(--muted-foreground)]">Notes &amp; Context</label>
+            <textarea
+              rows="5"
+              placeholder="Add details, links, or progress updates…"
+              onchange="updateAction('${a.id}', { notes: this.value }); renderDrawer();"
+              class="w-full text-sm px-3 py-2 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--primary)] resize-y"
+            >${escapeHtml(a.notes || '')}</textarea>
+            ${urls.length ? `
+              <div class="pt-1 flex flex-wrap gap-1.5">
+                ${urls.map(u => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" class="text-xs text-[var(--link)] hover:underline truncate max-w-full">${escapeHtml(u)}</a>`).join('')}
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Carry-Over Session History -->
+          <div class="space-y-1.5 pt-2 border-t border-[var(--border)]">
+            <div class="text-xs font-medium text-[var(--muted-foreground)]">Session History</div>
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+              ${historySessions.map((s, idx) => `
+                ${idx > 0 ? `<span class="text-[var(--muted-foreground)]">→</span>` : ''}
+                <span class="px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)] tabular-nums">
+                  ${formatShortDate(s.date)}${idx === 0 ? ' (Origin)' : ''}${a.closedInSessionId === s.id ? ' ✓' : ''}
+                </span>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="p-3.5 border-t border-[var(--border)] flex items-center justify-between shrink-0">
+          <button onclick="deleteAction('${a.id}')" class="px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--error)] hover:bg-[var(--secondary)] transition-colors">
+            Delete Action
+          </button>
+          <button onclick="closeDrawer()" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">
+            Done
+          </button>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // MODALS (New Series, Meeting Recap, Backup/Export, Shortcuts)
+    // =========================================================================
+    function openModal(html) {
+      document.getElementById('modal-box').innerHTML = html;
+      const wrap = document.getElementById('modal-wrap');
+      wrap.classList.remove('hidden');
+      wrap.classList.add('flex');
+    }
+
+    function closeModal() {
+      const wrap = document.getElementById('modal-wrap');
+      wrap.classList.add('hidden');
+      wrap.classList.remove('flex');
+    }
+
+    let seriesModalState = {
+      seriesId: null,
+      cadence: 'Weekly',
+      days: []
+    };
+
+    function openNewSeriesModal() {
+      openSeriesModal(null);
+    }
+
+    function openSeriesModal(seriesId = null) {
+      const existing = seriesId ? getSeries(seriesId) : null;
+      seriesModalState = {
+        seriesId: existing ? existing.id : null,
+        cadence: existing ? existing.cadence : 'Weekly',
+        days: existing ? sortWeekdays(existing.cadenceDays) : []
+      };
+
+      const isEdit = Boolean(existing);
+      const showDays = seriesModalState.cadence === 'Multiple / Week' || seriesModalState.cadence === 'Weekly';
+
+      openModal(`
+        <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+          <h2 class="font-semibold text-sm">${isEdit ? 'Edit Meeting Series' : 'New Meeting Series'}</h2>
+          <button onclick="closeModal()" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>
+        </div>
+        <form id="series-modal-form" onsubmit="event.preventDefault(); submitSeriesModal(this);" class="p-5 space-y-4">
+          <div class="space-y-1">
+            <label class="text-xs font-medium text-[var(--muted-foreground)]">Series Name</label>
+            <input name="name" required autofocus value="${escapeHtml(existing ? existing.name : '')}" placeholder="e.g., Standup, Weekly Design Review, 1:1 with Sam" class="w-full text-sm px-3 py-2 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs font-medium text-[var(--muted-foreground)]">Cadence</label>
+            <select name="cadence" onchange="onSeriesCadenceChange(this.value)" class="w-full text-sm px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+              <option value="Weekly" ${seriesModalState.cadence === 'Weekly' ? 'selected' : ''}>Weekly</option>
+              <option value="Multiple / Week" ${seriesModalState.cadence === 'Multiple / Week' ? 'selected' : ''}>Multiple times a week</option>
+              <option value="Biweekly" ${seriesModalState.cadence === 'Biweekly' ? 'selected' : ''}>Biweekly</option>
+              <option value="Daily" ${seriesModalState.cadence === 'Daily' ? 'selected' : ''}>Daily</option>
+              <option value="Monthly" ${seriesModalState.cadence === 'Monthly' ? 'selected' : ''}>Monthly</option>
+              <option value="Ad-hoc" ${seriesModalState.cadence === 'Ad-hoc' ? 'selected' : ''}>Ad-hoc</option>
+            </select>
+          </div>
+          <div id="series-days-wrap" class="space-y-2 ${showDays ? '' : 'hidden'}">
+            <div class="flex items-center justify-between gap-2">
+              <label id="series-days-label" class="text-xs font-medium text-[var(--muted-foreground)]">
+                ${seriesModalState.cadence === 'Multiple / Week' ? 'Meeting Days (select 2 or more)' : 'Meeting Day (optional)'}
+              </label>
+              <div id="series-days-presets" class="flex items-center gap-1.5 text-xs ${seriesModalState.cadence === 'Multiple / Week' ? '' : 'hidden'}">
+                <button type="button" onclick="setSeriesDaysPreset([1,3,5])" class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">M/W/F</button>
+                <button type="button" onclick="setSeriesDaysPreset([2,4])" class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">T/Th</button>
+                <button type="button" onclick="setSeriesDaysPreset([1,2,3,4,5])" class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Weekdays</button>
+              </div>
+            </div>
+            <div id="series-days-buttons" class="grid grid-cols-7 gap-1.5">
+              ${renderSeriesDayButtonsHtml()}
+            </div>
+            <div id="series-days-error" class="hidden text-xs text-[var(--error)]">Select at least one day for this schedule.</div>
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs font-medium text-[var(--muted-foreground)]">Default Attendees (comma-separated, optional)</label>
+            <input name="attendees" value="${escapeHtml(existing ? (existing.defaultAttendees || []).join(', ') : '')}" placeholder="Alex Rivera, Maya Lin, Jordan Patel" class="w-full text-sm px-3 py-2 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-3.5 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium hover:bg-[var(--secondary)]">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">${isEdit ? 'Save Changes' : 'Create Series'}</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function renderSeriesDayButtonsHtml() {
+      return WEEKDAYS.map(w => {
+        const selected = seriesModalState.days.includes(w.id);
+        return `
+          <button type="button" onclick="toggleSeriesModalDay(${w.id})" aria-pressed="${selected}" class="py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+            selected
+              ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+              : 'bg-[var(--card)] border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]'
+          }">
+            ${w.short}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function refreshSeriesDaysUI() {
+      const wrap = document.getElementById('series-days-wrap');
+      const btns = document.getElementById('series-days-buttons');
+      const label = document.getElementById('series-days-label');
+      const presets = document.getElementById('series-days-presets');
+      const err = document.getElementById('series-days-error');
+      const showDays = seriesModalState.cadence === 'Multiple / Week' || seriesModalState.cadence === 'Weekly';
+      if (wrap) wrap.classList.toggle('hidden', !showDays);
+      if (presets) presets.classList.toggle('hidden', seriesModalState.cadence !== 'Multiple / Week');
+      if (label) {
+        label.textContent = seriesModalState.cadence === 'Multiple / Week'
+          ? 'Meeting Days (select 2 or more)'
+          : 'Meeting Day (optional)';
+      }
+      if (btns) btns.innerHTML = renderSeriesDayButtonsHtml();
+      if (err) err.classList.add('hidden');
+    }
+
+    function onSeriesCadenceChange(cadence) {
+      seriesModalState.cadence = cadence;
+      if (cadence === 'Multiple / Week' && seriesModalState.days.length < 2) {
+        seriesModalState.days = [1, 3, 5];
+      } else if (cadence === 'Weekly' && seriesModalState.days.length > 1) {
+        seriesModalState.days = [seriesModalState.days[0]];
+      }
+      refreshSeriesDaysUI();
+    }
+
+    function toggleSeriesModalDay(dayId) {
+      const exists = seriesModalState.days.includes(dayId);
+      if (seriesModalState.cadence === 'Weekly') {
+        seriesModalState.days = exists ? [] : [dayId];
+      } else {
+        seriesModalState.days = exists
+          ? seriesModalState.days.filter(d => d !== dayId)
+          : sortWeekdays([...seriesModalState.days, dayId]);
+      }
+      refreshSeriesDaysUI();
+    }
+
+    function setSeriesDaysPreset(days) {
+      seriesModalState.days = sortWeekdays(days);
+      refreshSeriesDaysUI();
+    }
+
+    function submitSeriesModal(form) {
+      const name = form.name.value;
+      const cadence = form.cadence.value;
+      const attendees = form.attendees.value;
+      if (cadence === 'Multiple / Week' && seriesModalState.days.length === 0) {
+        const err = document.getElementById('series-days-error');
+        if (err) err.classList.remove('hidden');
+        return;
+      }
+      if (seriesModalState.seriesId) {
+        updateSeries(seriesModalState.seriesId, name, cadence, seriesModalState.days, attendees);
+      } else {
+        createSeries(name, cadence, seriesModalState.days, attendees);
+      }
+    }
+
+    function openRecapModal(sessionId) {
+      const renderRecapContent = () => {
+        const text = buildMeetingRecap(sessionId, ui.recapFormat, ui.recapGroupBy);
+        openModal(`
+          <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between shrink-0">
+            <h2 class="font-semibold text-sm">Meeting Recap</h2>
+            <button onclick="closeModal()" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>
+          </div>
+          <div class="p-4 space-y-3 overflow-y-auto flex-1">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1 bg-[var(--secondary)] p-1 rounded-lg text-xs">
+                ${['markdown', 'slack', 'email'].map(fmt => `
+                  <button onclick="ui.recapFormat='${fmt}'; openRecapModal('${sessionId}');" class="px-2.5 py-1 rounded-md font-medium capitalize ${ui.recapFormat === fmt ? 'bg-[var(--card)] text-[var(--foreground)] shadow-sm' : 'text-[var(--muted-foreground)]'}">
+                    ${fmt}
+                  </button>
+                `).join('')}
+              </div>
+              <div class="flex items-center gap-1.5 text-xs">
+                <span class="text-[var(--muted-foreground)]">Group by:</span>
+                <select onchange="ui.recapGroupBy=this.value; openRecapModal('${sessionId}');" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)]">
+                  <option value="status" ${ui.recapGroupBy === 'status' ? 'selected' : ''}>Status</option>
+                  <option value="owner" ${ui.recapGroupBy === 'owner' ? 'selected' : ''}>Owner</option>
+                </select>
+              </div>
+            </div>
+            <textarea id="recap-output" readonly rows="14" class="w-full font-mono text-xs p-3 rounded-lg border border-[var(--border)] bg-[var(--background)]/50 focus:outline-none">${escapeHtml(text)}</textarea>
+          </div>
+          <div class="px-5 py-3 border-t border-[var(--border)] flex justify-end gap-2 shrink-0">
+            <button onclick="closeModal()" class="px-3.5 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium hover:bg-[var(--secondary)]">Close</button>
+            <button onclick="copyText(document.getElementById('recap-output').value, 'Recap copied to clipboard!')" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">
+              Copy to Clipboard
+            </button>
+          </div>
+        `);
+      };
+      renderRecapContent();
+    }
+
+    let saveModalState = {
+      seriesId: null,
+      sessionId: null,
+      mode: 'save', // 'save' | 'new_session'
+      format: 'json',
+      scope: 'series'
+    };
+
+    function promptNewSession(seriesId) {
+      const sessions = getSeriesSessions(seriesId);
+      if (!sessions.length) {
+        startNewSession(seriesId);
+        return;
+      }
+      openSaveSeriesModal(seriesId, sessions[0].id, { mode: 'new_session' });
+    }
+
+    function openSaveSeriesModal(seriesId, sessionId = null, { mode = 'save' } = {}) {
+      const series = getSeries(seriesId);
+      if (!series) return;
+      const prefs = loadSavePrefs();
+      const allSessions = getSeriesSessions(seriesId);
+      const targetSession = (sessionId && getSession(sessionId)) || allSessions[0] || null;
+      saveModalState = {
+        seriesId,
+        sessionId: targetSession ? targetSession.id : null,
+        mode,
+        format: prefs.format || 'json',
+        scope: prefs.scope || 'series'
+      };
+      renderSaveSeriesModal();
+    }
+
+    function renderSaveSeriesModal() {
+      const { seriesId, sessionId, mode, format, scope } = saveModalState;
+      const series = getSeries(seriesId);
+      if (!series) return;
+      const allSessions = getSeriesSessions(seriesId);
+      const targetSession = (sessionId && getSession(sessionId)) || allSessions[0] || null;
+      const dateForFile = targetSession ? targetSession.date : todayISO();
+      const filename = buildSeriesFilename(series, dateForFile, format);
+      const openInSeries = state.actions.filter(a => a.seriesId === seriesId && a.status !== 'done').length;
+      const nextDate = getNextScheduledDateISO(series, allSessions[0] ? allSessions[0].date : null);
+      const isNewSession = mode === 'new_session';
+
+      openModal(`
+        <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+          <h2 class="font-semibold text-sm">${isNewSession ? 'Save Before Starting New Session' : 'Save Meeting Series to File'}</h2>
+          <button onclick="closeModal()" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>
+        </div>
+        <div class="p-5 space-y-4 text-sm">
+          ${isNewSession ? `
+            <div class="p-3 rounded-lg bg-[var(--secondary)]/60 text-xs text-[var(--foreground)] space-y-1">
+              <div>Starting session for <strong>${formatShortDate(nextDate)}</strong>${openInSeries > 0 ? ` — <strong>${openInSeries}</strong> open action${openInSeries === 1 ? '' : 's'} will carry over automatically.` : '.'}</div>
+              <div class="text-[var(--muted-foreground)]">Save a file snapshot of <strong>${escapeHtml(series.name)}</strong> (${formatShortDate(dateForFile)}) before moving on?</div>
+            </div>
+          ` : ''}
+
+          <!-- Format Selector -->
+          <div class="space-y-1.5">
+            <label class="text-xs font-medium text-[var(--muted-foreground)]">File Format</label>
+            <div class="grid grid-cols-3 gap-2">
+              ${[
+                { id: 'json', label: 'JSON', desc: 'Re-importable' },
+                { id: 'markdown', label: 'Markdown', desc: 'Notes & actions' },
+                { id: 'csv', label: 'CSV', desc: 'Spreadsheet' }
+              ].map(f => `
+                <button type="button" onclick="saveModalState.format='${f.id}'; renderSaveSeriesModal();" class="p-2.5 rounded-lg border text-left transition-colors ${
+                  format === f.id
+                    ? 'border-[var(--primary)] bg-[var(--accent)] text-[var(--foreground)]'
+                    : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)]'
+                }">
+                  <div class="text-xs font-semibold text-[var(--foreground)]">${f.label}</div>
+                  <div class="text-xs text-[var(--muted-foreground)]">${f.desc}</div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Scope Selector -->
+          <div class="space-y-1.5">
+            <label class="text-xs font-medium text-[var(--muted-foreground)]">Content Scope</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="saveModalState.scope='series'; renderSaveSeriesModal();" class="px-3 py-2 rounded-lg border text-left text-xs transition-colors ${
+                scope === 'series'
+                  ? 'border-[var(--primary)] bg-[var(--accent)] text-[var(--foreground)] font-medium'
+                  : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)]'
+              }">
+                Entire Series (${allSessions.length} session${allSessions.length === 1 ? '' : 's'})
+              </button>
+              <button type="button" onclick="saveModalState.scope='session'; renderSaveSeriesModal();" class="px-3 py-2 rounded-lg border text-left text-xs transition-colors ${
+                scope === 'session'
+                  ? 'border-[var(--primary)] bg-[var(--accent)] text-[var(--foreground)] font-medium'
+                  : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)]'
+              }">
+                ${isNewSession ? 'Previous Session Only' : 'Current Session Only'} (${formatShortDate(dateForFile)})
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Filename Preview -->
+          <div class="space-y-1">
+            <label class="text-xs font-medium text-[var(--muted-foreground)]">File Name</label>
+            <div class="px-3 py-2 rounded-lg bg-[var(--secondary)]/70 border border-[var(--border)] font-mono text-xs text-[var(--foreground)] break-all">
+              ${escapeHtml(filename)}
+            </div>
+          </div>
+
+          <div class="flex flex-wrap justify-end gap-2 pt-2">
+            ${isNewSession ? `
+              <button type="button" onclick="closeModal(); startNewSession('${seriesId}');" class="px-3.5 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium hover:bg-[var(--secondary)]">
+                Skip &amp; Start New Session
+              </button>
+              <button type="button" onclick="confirmSaveSeriesModal(true)" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">
+                Save &amp; Start New Session
+              </button>
+            ` : `
+              <button type="button" onclick="closeModal()" class="px-3.5 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium hover:bg-[var(--secondary)]">
+                Cancel
+              </button>
+              <button type="button" onclick="confirmSaveSeriesModal(false)" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">
+                Save File
+              </button>
+            `}
+          </div>
+        </div>
+      `);
+    }
+
+    function confirmSaveSeriesModal(alsoStartNewSession) {
+      const { seriesId, sessionId, format, scope } = saveModalState;
+      saveSeriesToFile(seriesId, { format, scope, sessionId });
+      closeModal();
+      if (alsoStartNewSession) {
+        startNewSession(seriesId);
+      }
+    }
+
+    function openDataModal() {
+      openModal(`
+        <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+          <h2 class="font-semibold text-sm">Backup, Restore &amp; Export</h2>
+          <button onclick="closeModal()" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>
+        </div>
+        <div class="p-5 space-y-4 text-sm">
+          <p class="text-xs text-[var(--muted-foreground)]">All data is saved automatically in your browser's <code class="px-1 py-0.5 rounded bg-[var(--secondary)]">localStorage</code>. You can also save individual meeting series from any series header, or export/import everything below.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button onclick="exportJSON()" class="p-3.5 rounded-xl border border-[var(--border)] hover:bg-[var(--secondary)] text-left space-y-1 transition-colors">
+              <div class="font-medium text-sm">Download Full JSON Backup</div>
+              <div class="text-xs text-[var(--muted-foreground)]">All series, sessions, notes &amp; actions</div>
+            </button>
+            <button onclick="exportCSV()" class="p-3.5 rounded-xl border border-[var(--border)] hover:bg-[var(--secondary)] text-left space-y-1 transition-colors">
+              <div class="font-medium text-sm">Export All Actions (CSV)</div>
+              <div class="text-xs text-[var(--muted-foreground)]">Open in Excel or Google Sheets</div>
+            </button>
+          </div>
+          <div class="pt-2 border-t border-[var(--border)] space-y-2">
+            <label class="text-xs font-medium text-[var(--muted-foreground)] block">Import JSON (merges a single-series file, or restores a full workspace backup)</label>
+            <input type="file" accept="application/json,.json" onchange="importJSONFile(event)" class="block w-full text-xs text-[var(--muted-foreground)] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[var(--border)] file:bg-[var(--secondary)] file:text-[var(--foreground)] file:text-xs file:font-medium hover:file:opacity-90" />
+          </div>
+        </div>
+      `);
+    }
+
+    function openShortcutsModal() {
+      openModal(`
+        <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+          <h2 class="font-semibold text-sm">Quick-Capture Syntax &amp; Shortcuts</h2>
+          <button onclick="closeModal()" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>
+        </div>
+        <div class="p-5 space-y-4 text-xs">
+          <div class="space-y-2">
+            <div class="font-semibold text-sm">Quick-Capture Shorthand</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div class="p-2.5 rounded-lg bg-[var(--secondary)]/60"><code>@Alex</code> or <code>@"Maya Lin"</code><div class="text-[var(--muted-foreground)] mt-0.5">Assign owner (auto-matches teammates)</div></div>
+              <div class="p-2.5 rounded-lg bg-[var(--secondary)]/60"><code>!high</code> / <code>!med</code> / <code>!low</code><div class="text-[var(--muted-foreground)] mt-0.5">Set priority level</div></div>
+              <div class="p-2.5 rounded-lg bg-[var(--secondary)]/60"><code>due:today</code>, <code>due:fri</code>, <code>due:+3d</code><div class="text-[var(--muted-foreground)] mt-0.5">Set due date (or <code>due:2026-12-10</code>)</div></div>
+              <div class="p-2.5 rounded-lg bg-[var(--secondary)]/60"><code>by:Maya</code><div class="text-[var(--muted-foreground)] mt-0.5">Set Raised By / Requester</div></div>
+              <div class="p-2.5 rounded-lg bg-[var(--secondary)]/60 sm:col-span-2"><code>blk:"Waiting on Finance"</code><div class="text-[var(--muted-foreground)] mt-0.5">Add blocker &amp; automatically mark status as Blocked</div></div>
+            </div>
+          </div>
+          <div class="space-y-1.5 pt-2 border-t border-[var(--border)]">
+            <div class="font-semibold text-sm">Keyboard Shortcuts</div>
+            <div class="flex justify-between py-1"><span>Focus quick-capture bar</span><kbd class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono">N</kbd> or <kbd class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono">/</kbd></div>
+            <div class="flex justify-between py-1"><span>Close detail drawer or modal</span><kbd class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono">Esc</kbd></div>
+            <div class="flex justify-between py-1"><span>Open this cheat sheet</span><kbd class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono">?</kbd></div>
+          </div>
+        </div>
+      `);
+    }
+
+    // =========================================================================
+    // MAIN RENDER & KEYBOARD SHORTCUTS
+    // =========================================================================
+    function render() {
+      renderSidebar();
+      updatePeopleDatalist();
+      const main = document.getElementById('main-content');
+      if (ui.view === 'all') {
+        main.innerHTML = renderAllActionsView();
+      } else if (ui.view === 'people') {
+        main.innerHTML = renderPeopleView();
+      } else {
+        main.innerHTML = renderSeriesView();
+      }
+      if (ui.drawerActionId) {
+        renderDrawer();
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      const tag = (e.target.tagName || '').toLowerCase();
+      const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
+      if (e.key === 'Escape') {
+        closeModal();
+        closeDrawer();
+        return;
+      }
+      if (isTyping) return;
+      if (e.key === 'n' || e.key === 'N' || e.key === '/') {
+        const inp = document.getElementById('quick-capture-input');
+        if (inp) {
+          e.preventDefault();
+          inp.focus();
+        }
+      } else if (e.key === '?') {
+        e.preventDefault();
+        openShortcutsModal();
+      }
+    });
+
+    // Boot
+    initTheme();
+    render();
+  </script>
+</body>
+</html>
