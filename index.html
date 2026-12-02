@@ -1051,6 +1051,7 @@
         priority: parsed.priority,
         blocker: parsed.blocker,
         notes: '',
+        history: [],
         createdAt: now,
         updatedAt: now
       };
@@ -1068,10 +1069,29 @@
       return true;
     }
 
+    const TRACKED_ACTION_FIELDS = ['dueDate', 'blocker', 'notes'];
+
     function updateAction(actionId, patch, { rerender = true, toast = '' } = {}) {
       const act = state.actions.find(a => a.id === actionId);
       if (!act) return;
-      Object.assign(act, patch, { updatedAt: new Date().toISOString() });
+      const now = new Date().toISOString();
+      TRACKED_ACTION_FIELDS.forEach(field => {
+        if (field in patch) {
+          const prev = String(act[field] ?? '');
+          const next = String(patch[field] ?? '');
+          if (prev !== next) {
+            act.history = Array.isArray(act.history) ? act.history : [];
+            act.history.push({
+              id: uid('chg'),
+              field,
+              from: prev,
+              to: next,
+              at: now
+            });
+          }
+        }
+      });
+      Object.assign(act, patch, { updatedAt: now });
       if ('status' in patch) {
         if (patch.status === 'done') {
           act.closedInSessionId = ui.activeSessionId || act.sessionIds[act.sessionIds.length - 1] || null;
@@ -2274,6 +2294,96 @@
       document.getElementById('detail-drawer-wrap').classList.add('hidden');
     }
 
+    function formatHistoryDate(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return formatShortDate(String(iso).slice(0, 10));
+      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    }
+
+    function truncateHistoryText(str, max = 110) {
+      const single = String(str || '').replace(/\s+/g, ' ').trim();
+      if (single.length <= max) return single;
+      return single.slice(0, max - 1) + '…';
+    }
+
+    function renderActionChangeHistoryHtml(action) {
+      const entries = Array.isArray(action.history) ? [...action.history].reverse() : [];
+      const fieldLabels = { dueDate: 'Due Date', blocker: 'Blocker', notes: 'Notes' };
+
+      const itemsHtml = entries.map(entry => {
+        const label = fieldLabels[entry.field] || entry.field;
+        const dateStr = formatHistoryDate(entry.at);
+        const from = String(entry.from ?? '');
+        const to = String(entry.to ?? '');
+        let bodyHtml = '';
+
+        if (entry.field === 'dueDate') {
+          let desc = '';
+          if (!from && to) desc = `Set to ${escapeHtml(formatShortDate(to))}`;
+          else if (from && !to) desc = `Cleared (was ${escapeHtml(formatShortDate(from))})`;
+          else desc = `${escapeHtml(formatShortDate(from))} → ${escapeHtml(formatShortDate(to))}`;
+          bodyHtml = `<div class="text-xs text-[var(--foreground)] tabular-nums">${desc}</div>`;
+        } else if (entry.field === 'blocker') {
+          let desc = '';
+          if (!from && to) desc = `Set: "${escapeHtml(to)}"`;
+          else if (from && !to) desc = `Cleared (was "${escapeHtml(from)}")`;
+          else desc = `"${escapeHtml(from)}" → "${escapeHtml(to)}"`;
+          bodyHtml = `<div class="text-xs text-[var(--foreground)] break-words">${desc}</div>`;
+        } else if (entry.field === 'notes') {
+          let summary = '';
+          if (!from && to) {
+            summary = `Set: ${escapeHtml(truncateHistoryText(to))}`;
+          } else if (from && !to) {
+            summary = 'Cleared';
+          } else if (from && to && to.startsWith(from)) {
+            const added = to.slice(from.length).trim();
+            summary = added ? `Added: ${escapeHtml(truncateHistoryText(added))}` : `Updated: ${escapeHtml(truncateHistoryText(to))}`;
+          } else {
+            summary = `Updated: ${escapeHtml(truncateHistoryText(to))}`;
+          }
+          bodyHtml = `
+            <div class="text-xs text-[var(--foreground)] break-words">${summary}</div>
+            <details class="mt-1">
+              <summary class="text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer select-none">Show before / after</summary>
+              <div class="mt-1.5 space-y-1.5 text-xs">
+                <div class="p-2 rounded bg-[var(--secondary)]/60 border border-[var(--border)]">
+                  <div class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] mb-0.5">Before</div>
+                  <div class="whitespace-pre-wrap break-words text-[var(--muted-foreground)]">${from ? escapeHtml(from) : '<em>(empty)</em>'}</div>
+                </div>
+                <div class="p-2 rounded bg-[var(--secondary)]/60 border border-[var(--border)]">
+                  <div class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] mb-0.5">After</div>
+                  <div class="whitespace-pre-wrap break-words text-[var(--foreground)]">${to ? escapeHtml(to) : '<em>(empty)</em>'}</div>
+                </div>
+              </div>
+            </details>
+          `;
+        }
+
+        return `
+          <div class="p-2.5 rounded-lg bg-[var(--secondary)]/40 border border-[var(--border)] space-y-1">
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <span class="font-medium text-[var(--foreground)]">${escapeHtml(label)}</span>
+              <span class="text-[var(--muted-foreground)] tabular-nums">${escapeHtml(dateStr)}</span>
+            </div>
+            ${bodyHtml}
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="space-y-2 pt-2 border-t border-[var(--border)]">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-medium text-[var(--muted-foreground)]">Change History${entries.length ? ` (${entries.length})` : ''}</div>
+          </div>
+          ${entries.length
+            ? `<div class="space-y-2">${itemsHtml}</div>`
+            : `<div class="text-xs text-[var(--muted-foreground)]">No changes to due date, blocker, or notes yet.</div>`
+          }
+        </div>
+      `;
+    }
+
     function renderDrawer() {
       const wrap = document.getElementById('detail-drawer');
       const a = state.actions.find(x => x.id === ui.drawerActionId);
@@ -2338,7 +2448,7 @@
           <div class="grid grid-cols-2 gap-3">
             <div class="space-y-1">
               <label class="text-xs font-medium text-[var(--muted-foreground)]">Due Date</label>
-              <input type="date" value="${a.dueDate || ''}" onchange="updateAction('${a.id}', { dueDate: this.value })" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-[var(--border)] tabular-nums focus:outline-none focus:border-[var(--primary)]" />
+              <input type="date" value="${a.dueDate || ''}" onchange="updateAction('${a.id}', { dueDate: this.value }); renderDrawer();" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-[var(--border)] tabular-nums focus:outline-none focus:border-[var(--primary)]" />
             </div>
             <div class="space-y-1">
               <label class="text-xs font-medium text-[var(--muted-foreground)]">Meeting Series</label>
@@ -2385,6 +2495,9 @@
               `).join('')}
             </div>
           </div>
+
+          <!-- Change History (Due Date, Blocker, Notes) -->
+          ${renderActionChangeHistoryHtml(a)}
         </div>
 
         <div class="p-3.5 border-t border-[var(--border)] flex items-center justify-between shrink-0">
