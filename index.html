@@ -271,7 +271,7 @@
         <div class="flex items-center gap-1.5">
           <button onclick="openDataModal()" class="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-xs font-medium transition-colors">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            Backup / Export
+            Settings / Backup
           </button>
         </div>
       </div>
@@ -325,6 +325,7 @@
     // =========================================================================
     const STORAGE_KEY = 'cadence_action_tracker_v1';
     const THEME_KEY = 'cadence_theme_pref';
+    const DEFAULT_ATTENDEE_FALLBACK = 'Rob Simrell';
 
     const STATUS_META = {
       open: { label: 'Open', short: 'Open', badge: 'badge-open' },
@@ -415,6 +416,9 @@
       return {
         version: 1,
         isDemoData: true,
+        settings: {
+          defaultAttendee: DEFAULT_ATTENDEE_FALLBACK
+        },
         series: [
           {
             id: 'ser_eng',
@@ -633,6 +637,9 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.series) && Array.isArray(parsed.sessions) && Array.isArray(parsed.actions)) {
+            if (!parsed.settings || typeof parsed.settings.defaultAttendee !== 'string') {
+              parsed.settings = { ...(parsed.settings || {}), defaultAttendee: DEFAULT_ATTENDEE_FALLBACK };
+            }
             return parsed;
           }
         }
@@ -642,6 +649,20 @@
       const demo = createDemoData();
       saveState(demo);
       return demo;
+    }
+
+    function getDefaultAttendee() {
+      if (state && state.settings && typeof state.settings.defaultAttendee === 'string') {
+        return state.settings.defaultAttendee.trim();
+      }
+      return DEFAULT_ATTENDEE_FALLBACK;
+    }
+
+    function updateDefaultAttendee(name) {
+      const trimmed = String(name || '').trim();
+      state.settings = { ...(state.settings || {}), defaultAttendee: trimmed };
+      saveState();
+      showToast(trimmed ? `Default attendee set to "${trimmed}"` : 'Default attendee cleared');
     }
 
     function saveState(nextState = state) {
@@ -963,7 +984,9 @@
       const series = getSeries(seriesId);
       if (!series) return;
       const latest = getSeriesSessions(seriesId)[0];
-      const attendees = latest ? [...latest.attendees] : [...(series.defaultAttendees || [])];
+      const attendees = Array.isArray(series.defaultAttendees)
+        ? [...series.defaultAttendees]
+        : (latest ? [...latest.attendees] : []);
       const sessionDate = getNextScheduledDateISO(series, latest ? latest.date : null);
       const sesId = uid('ses');
 
@@ -1158,15 +1181,20 @@
       const today = todayISO();
       const serId = uid('ser');
       const sesId = uid('ses');
+      const defaultAtt = getDefaultAttendee();
+      const starterAttendees = defaultAtt ? [defaultAtt] : [];
       state = {
         version: 1,
         isDemoData: false,
+        settings: {
+          defaultAttendee: defaultAtt
+        },
         series: [
           {
             id: serId,
             name: 'Weekly Team Sync',
             cadence: 'Weekly',
-            defaultAttendees: [],
+            defaultAttendees: [...starterAttendees],
             color: '#2563eb'
           }
         ],
@@ -1176,7 +1204,7 @@
             seriesId: serId,
             date: today,
             title: `${formatShortDate(today)} Session`,
-            attendees: [],
+            attendees: [...starterAttendees],
             notes: '',
             decisions: [],
             createdAt: new Date().toISOString()
@@ -1567,6 +1595,10 @@
           }
           if (!parsed || !Array.isArray(parsed.series) || !Array.isArray(parsed.sessions) || !Array.isArray(parsed.actions)) {
             throw new Error('Invalid backup structure');
+          }
+          const preservedDefault = getDefaultAttendee();
+          if (!parsed.settings || typeof parsed.settings.defaultAttendee !== 'string') {
+            parsed.settings = { ...(parsed.settings || {}), defaultAttendee: preservedDefault };
           }
           state = parsed;
           saveState();
@@ -2442,7 +2474,7 @@
           </div>
           <div class="space-y-1">
             <label class="text-xs font-medium text-[var(--muted-foreground)]">Default Attendees (comma-separated, optional)</label>
-            <input name="attendees" value="${escapeHtml(existing ? (existing.defaultAttendees || []).join(', ') : '')}" placeholder="Alex Rivera, Maya Lin, Jordan Patel" class="w-full text-sm px-3 py-2 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]" />
+            <input name="attendees" value="${escapeHtml(existing ? (existing.defaultAttendees || []).join(', ') : getDefaultAttendee())}" placeholder="Rob Simrell, Maya Lin, Jordan Patel" class="w-full text-sm px-3 py-2 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]" />
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" onclick="closeModal()" class="px-3.5 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium hover:bg-[var(--secondary)]">Cancel</button>
@@ -2705,12 +2737,21 @@
     }
 
     function openDataModal() {
+      const currentDefault = getDefaultAttendee();
       openModal(`
         <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
-          <h2 class="font-semibold text-sm">Backup, Restore &amp; Export</h2>
+          <h2 class="font-semibold text-sm">Settings, Backup &amp; Export</h2>
           <button onclick="closeModal()" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>
         </div>
         <div class="p-5 space-y-4 text-sm">
+          <form onsubmit="event.preventDefault(); updateDefaultAttendee(this.defaultAttendee.value);" class="pb-4 border-b border-[var(--border)] space-y-2">
+            <label class="text-xs font-medium text-[var(--muted-foreground)] block">Your Name (Default Attendee)</label>
+            <div class="flex items-center gap-2">
+              <input name="defaultAttendee" type="text" value="${escapeHtml(currentDefault)}" placeholder="e.g., Rob Simrell" class="flex-1 text-sm px-3 py-1.5 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]" />
+              <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90 shrink-0">Save</button>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Pre-filled as a default attendee when creating new meeting series or starting fresh. Existing series and sessions stay unchanged.</p>
+          </form>
           <p class="text-xs text-[var(--muted-foreground)]">All data is saved automatically in your browser's <code class="px-1 py-0.5 rounded bg-[var(--secondary)]">localStorage</code>. You can also save individual meeting series from any series header, or export/import everything below.</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button onclick="exportJSON()" class="p-3.5 rounded-xl border border-[var(--border)] hover:bg-[var(--secondary)] text-left space-y-1 transition-colors">
