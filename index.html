@@ -115,12 +115,40 @@
       background: color-mix(in srgb, var(--foreground) 3%, transparent);
     }
 
-    .drawer-enter {
-      animation: slideInRight 0.18s ease-out;
+    .action-row-divider {
+      border-bottom: 2px solid color-mix(in srgb, var(--foreground) 12%, var(--border));
     }
-    @keyframes slideInRight {
-      from { transform: translateX(20px); opacity: 0; }
-      to { transform: translateX(0); opacity: 1; }
+    .action-row-divider:last-child {
+      border-bottom: none;
+    }
+
+    .expand-enter {
+      animation: expandDown 0.16s ease-out;
+    }
+    @keyframes expandDown {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Compact inline date & select picker overlays */
+    .date-chip-input,
+    .select-chip-input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .date-chip-input::-webkit-calendar-picker-indicator {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      opacity: 0;
+      cursor: pointer;
     }
 
     .toast-enter {
@@ -285,23 +313,23 @@
           <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         </button>
         <span id="mobile-header-title" class="font-semibold text-sm truncate px-2">Cadence</span>
-        <button onclick="toggleTheme()" class="p-1.5 rounded-md hover:bg-[var(--secondary)] text-[var(--muted-foreground)]">
-          <span id="theme-icon-mobile"></span>
-        </button>
+        <div class="flex items-center gap-0.5">
+          <button data-undo-btn onclick="undo()" disabled title="Undo (Ctrl+Z)" aria-label="Undo" class="p-1.5 rounded-md hover:bg-[var(--secondary)] text-[var(--muted-foreground)] disabled:opacity-35 disabled:pointer-events-none transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+          </button>
+          <button data-redo-btn onclick="redo()" disabled title="Redo (Ctrl+Y)" aria-label="Redo" class="p-1.5 rounded-md hover:bg-[var(--secondary)] text-[var(--muted-foreground)] disabled:opacity-35 disabled:pointer-events-none transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+          </button>
+          <button onclick="toggleTheme()" class="p-1.5 rounded-md hover:bg-[var(--secondary)] text-[var(--muted-foreground)]">
+            <span id="theme-icon-mobile"></span>
+          </button>
+        </div>
       </header>
 
       <!-- Main Scrollable Content -->
       <main id="main-scroll" class="flex-1 overflow-y-auto">
         <div id="main-content" class="max-w-5xl mx-auto px-4 sm:px-6 py-5 space-y-5"></div>
       </main>
-    </div>
-  </div>
-
-  <!-- Action Detail Drawer -->
-  <div id="detail-drawer-wrap" class="no-print fixed inset-0 z-50 hidden">
-    <div onclick="closeDrawer()" class="absolute inset-0 bg-black/35"></div>
-    <div id="detail-drawer" class="drawer-enter absolute inset-y-0 right-0 w-full max-w-md bg-[var(--card)] border-l border-[var(--border)] shadow-2xl flex flex-col">
-      <!-- Populated dynamically -->
     </div>
   </div>
 
@@ -506,7 +534,12 @@
             status: 'blocked',
             priority: 'high',
             blocker: 'Waiting on Finance team for November AWS billing export',
-            notes: 'Need staging vs. production breakdown before approving reserved instances.\nRef: https://docs.example.com/infra-q4',
+            notes: 'Finance confirmed export will land Friday morning. Ref: https://docs.example.com/infra-q4',
+            noteHistory: [
+              { id: 'note_1a', text: 'Need staging vs. production breakdown before approving reserved instances.', at: prev2 + 'T10:15:00Z' },
+              { id: 'note_1b', text: 'Requested November AWS billing export from Finance.', at: prev1 + 'T10:20:00Z' },
+              { id: 'note_1c', text: 'Finance confirmed export will land Friday morning. Ref: https://docs.example.com/infra-q4', at: t + 'T09:10:00Z' }
+            ],
             createdAt: prev2 + 'T10:15:00Z',
             updatedAt: t + 'T09:10:00Z'
           },
@@ -523,7 +556,11 @@
             status: 'in_progress',
             priority: 'high',
             blocker: '',
-            notes: 'Include payload diff examples and retry backoff table.',
+            notes: 'First draft ready for eng review; added retry backoff table.',
+            noteHistory: [
+              { id: 'note_2a', text: 'Include payload diff examples and retry backoff table.', at: prev1 + 'T10:22:00Z' },
+              { id: 'note_2b', text: 'First draft ready for eng review; added retry backoff table.', at: t + 'T09:05:00Z' }
+            ],
             createdAt: prev1 + 'T10:22:00Z',
             updatedAt: t + 'T09:05:00Z'
           },
@@ -541,6 +578,9 @@
             priority: 'medium',
             blocker: '',
             notes: 'Alert if error rate > 0.5% or p99 > 600ms over 5 minutes.',
+            noteHistory: [
+              { id: 'note_3a', text: 'Alert if error rate > 0.5% or p99 > 600ms over 5 minutes.', at: t + 'T09:20:00Z' }
+            ],
             createdAt: t + 'T09:20:00Z',
             updatedAt: t + 'T09:20:00Z'
           },
@@ -558,6 +598,9 @@
             priority: 'medium',
             blocker: '',
             notes: 'Confirmed p95 improved from 420ms to 190ms under 2x load.',
+            noteHistory: [
+              { id: 'note_4a', text: 'Confirmed p95 improved from 420ms to 190ms under 2x load.', at: prev1 + 'T10:45:00Z' }
+            ],
             createdAt: prev2 + 'T10:30:00Z',
             updatedAt: prev1 + 'T10:45:00Z'
           },
@@ -575,6 +618,10 @@
             priority: 'high',
             blocker: 'External counsel reviewing indemnity clause',
             notes: 'Pinged counsel on Monday; expecting redlines by Thursday.',
+            noteHistory: [
+              { id: 'note_5a', text: 'Sent updated SLA draft to external counsel.', at: prev2 + 'T14:20:00Z' },
+              { id: 'note_5b', text: 'Pinged counsel on Monday; expecting redlines by Thursday.', at: prev1 + 'T14:20:00Z' }
+            ],
             createdAt: prev1 + 'T14:20:00Z',
             updatedAt: prev1 + 'T14:20:00Z'
           },
@@ -592,6 +639,9 @@
             priority: 'low',
             blocker: '',
             notes: 'Highlight quick-capture and automatic carry-over workflow.',
+            noteHistory: [
+              { id: 'note_6a', text: 'Highlight quick-capture and automatic carry-over workflow.', at: prev1 + 'T14:35:00Z' }
+            ],
             createdAt: prev1 + 'T14:35:00Z',
             updatedAt: prev1 + 'T14:35:00Z'
           }
@@ -620,7 +670,11 @@
         carriedOnly: false,
         sortBy: 'dueDate'
       },
-      drawerActionId: null,
+      expandedActions: new Set(),
+      editingTitleForActionId: null,
+      addingOwnerForActionId: null,
+      addingRaisedByForActionId: null,
+      editingBlockerForActionId: null,
       recapFormat: 'markdown',
       recapGroupBy: 'status',
       quickCaptureDraft: ''
@@ -629,6 +683,45 @@
     // Initialize activeSessionId to latest session of activeSeriesId
     if (ui.activeSeriesId) {
       ui.activeSessionId = getLatestSessionId(ui.activeSeriesId);
+    }
+
+    function normalizeActionNotes(action) {
+      if (!action) return action;
+      if (!Array.isArray(action.noteHistory)) {
+        action.noteHistory = [];
+        if (action.notes && String(action.notes).trim()) {
+          action.noteHistory.push({
+            id: uid('note'),
+            text: String(action.notes).trim(),
+            at: action.updatedAt || action.createdAt || new Date().toISOString()
+          });
+        }
+      }
+      const latest = action.noteHistory.length ? action.noteHistory[action.noteHistory.length - 1] : null;
+      action.notes = latest ? latest.text : '';
+      return action;
+    }
+
+    function normalizeState(data) {
+      if (data && Array.isArray(data.actions)) {
+        data.actions.forEach(normalizeActionNotes);
+      }
+      return data;
+    }
+
+    function getActionNoteHistory(action) {
+      normalizeActionNotes(action);
+      return action.noteHistory;
+    }
+
+    function getLatestActionNote(action) {
+      const list = getActionNoteHistory(action);
+      return list.length ? list[list.length - 1] : null;
+    }
+
+    function getAllActionNotesText(action) {
+      const list = getActionNoteHistory(action);
+      return list.map(n => `[${formatHistoryDate(n.at)}] ${n.text}`).join(' | ');
     }
 
     function loadState() {
@@ -640,13 +733,13 @@
             if (!parsed.settings || typeof parsed.settings.defaultAttendee !== 'string') {
               parsed.settings = { ...(parsed.settings || {}), defaultAttendee: DEFAULT_ATTENDEE_FALLBACK };
             }
-            return parsed;
+            return normalizeState(parsed);
           }
         }
       } catch (e) {
         console.warn('localStorage unavailable, using in-memory state', e);
       }
-      const demo = createDemoData();
+      const demo = normalizeState(createDemoData());
       saveState(demo);
       return demo;
     }
@@ -918,9 +1011,149 @@
     }
 
     // =========================================================================
+    // UNDO / REDO HISTORY
+    // =========================================================================
+    const undoHistory = {
+      past: [],
+      future: [],
+      limit: 50,
+      lastGroupKey: null,
+      lastGroupAt: 0
+    };
+
+    function captureSnapshot(label = '') {
+      return {
+        stateJson: JSON.stringify(state),
+        label,
+        view: ui.view,
+        activeSeriesId: ui.activeSeriesId,
+        activeSessionId: ui.activeSessionId
+      };
+    }
+
+    function pushUndoSnapshot(label = '', { groupKey = null } = {}) {
+      const now = Date.now();
+      if (groupKey && undoHistory.lastGroupKey === groupKey && (now - undoHistory.lastGroupAt) < 2000 && undoHistory.past.length > 0) {
+        undoHistory.lastGroupAt = now;
+        undoHistory.future = [];
+        syncUndoRedoButtons();
+        return;
+      }
+      undoHistory.past.push(captureSnapshot(label));
+      if (undoHistory.past.length > undoHistory.limit) {
+        undoHistory.past.shift();
+      }
+      undoHistory.future = [];
+      undoHistory.lastGroupKey = groupKey;
+      undoHistory.lastGroupAt = groupKey ? now : 0;
+      syncUndoRedoButtons();
+    }
+
+    function restoreSnapshot(snap) {
+      state = normalizeState(JSON.parse(snap.stateJson));
+      if (snap.activeSeriesId && getSeries(snap.activeSeriesId)) {
+        ui.activeSeriesId = snap.activeSeriesId;
+      } else {
+        ui.activeSeriesId = state.series[0]?.id || null;
+      }
+      if (snap.activeSessionId && getSession(snap.activeSessionId)) {
+        ui.activeSessionId = snap.activeSessionId;
+      } else {
+        ui.activeSessionId = ui.activeSeriesId ? getLatestSessionId(ui.activeSeriesId) : null;
+      }
+      if (snap.view === 'series' && !ui.activeSeriesId) {
+        ui.view = 'all';
+      } else if (snap.view) {
+        ui.view = snap.view;
+      }
+      ui.editingTitleForActionId = null;
+      ui.addingOwnerForActionId = null;
+      ui.addingRaisedByForActionId = null;
+      ui.editingBlockerForActionId = null;
+      undoHistory.lastGroupKey = null;
+      saveState();
+      render();
+    }
+
+    function undo() {
+      if (!undoHistory.past.length) return;
+      const prev = undoHistory.past.pop();
+      undoHistory.future.push(captureSnapshot(prev.label));
+      restoreSnapshot(prev);
+      showToast(prev.label ? `Undid: ${prev.label}` : 'Undone');
+    }
+
+    function redo() {
+      if (!undoHistory.future.length) return;
+      const next = undoHistory.future.pop();
+      undoHistory.past.push(captureSnapshot(next.label));
+      restoreSnapshot(next);
+      showToast(next.label ? `Redid: ${next.label}` : 'Redone');
+    }
+
+    function getUndoTooltip() {
+      if (!undoHistory.past.length) return 'Nothing to undo (Ctrl+Z)';
+      const top = undoHistory.past[undoHistory.past.length - 1];
+      return top.label ? `Undo: ${top.label} (Ctrl+Z)` : 'Undo (Ctrl+Z)';
+    }
+
+    function getRedoTooltip() {
+      if (!undoHistory.future.length) return 'Nothing to redo (Ctrl+Y)';
+      const top = undoHistory.future[undoHistory.future.length - 1];
+      return top.label ? `Redo: ${top.label} (Ctrl+Y)` : 'Redo (Ctrl+Y)';
+    }
+
+    function syncUndoRedoButtons() {
+      const canUndo = undoHistory.past.length > 0;
+      const canRedo = undoHistory.future.length > 0;
+      const undoTitle = getUndoTooltip();
+      const redoTitle = getRedoTooltip();
+      document.querySelectorAll('[data-undo-btn]').forEach(btn => {
+        btn.disabled = !canUndo;
+        btn.title = undoTitle;
+      });
+      document.querySelectorAll('[data-redo-btn]').forEach(btn => {
+        btn.disabled = !canRedo;
+        btn.title = redoTitle;
+      });
+    }
+
+    function renderUndoRedoButtons() {
+      const canUndo = undoHistory.past.length > 0;
+      const canRedo = undoHistory.future.length > 0;
+      return `
+        <div class="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--card)] overflow-hidden divide-x divide-[var(--border)]">
+          <button
+            type="button"
+            data-undo-btn
+            onclick="undo()"
+            ${canUndo ? '' : 'disabled'}
+            title="${escapeHtml(getUndoTooltip())}"
+            aria-label="Undo"
+            class="p-1.5 inline-flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] disabled:opacity-35 disabled:pointer-events-none transition-colors"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+          </button>
+          <button
+            type="button"
+            data-redo-btn
+            onclick="redo()"
+            ${canRedo ? '' : 'disabled'}
+            title="${escapeHtml(getRedoTooltip())}"
+            aria-label="Redo"
+            class="p-1.5 inline-flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] disabled:opacity-35 disabled:pointer-events-none transition-colors"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+          </button>
+        </div>
+      `;
+    }
+
+    // =========================================================================
     // MUTATIONS
     // =========================================================================
     function createSeries(name, cadence, cadenceDays, attendeesStr) {
+      pushUndoSnapshot(`Create "${name.trim()}"`);
       const attendees = attendeesStr
         .split(',')
         .map(s => s.trim())
@@ -965,6 +1198,7 @@
     function updateSeries(seriesId, name, cadence, cadenceDays, attendeesStr) {
       const ser = getSeries(seriesId);
       if (!ser) return;
+      pushUndoSnapshot(`Update "${ser.name}"`);
       ser.name = name.trim() || ser.name;
       ser.cadence = cadence;
       ser.cadenceDays = (cadence === 'Multiple / Week' || cadence === 'Weekly')
@@ -983,6 +1217,7 @@
     function startNewSession(seriesId) {
       const series = getSeries(seriesId);
       if (!series) return;
+      pushUndoSnapshot('Start new session');
       const latest = getSeriesSessions(seriesId)[0];
       const attendees = Array.isArray(series.defaultAttendees)
         ? [...series.defaultAttendees]
@@ -1025,6 +1260,7 @@
     function addActionFromQuickCapture(seriesId, sessionId, rawText) {
       const parsed = parseQuickCapture(rawText);
       if (!parsed.title) return false;
+      pushUndoSnapshot('Add action');
 
       // Ensure sessionId exists for series
       let targetSessionId = sessionId;
@@ -1051,6 +1287,7 @@
         priority: parsed.priority,
         blocker: parsed.blocker,
         notes: '',
+        noteHistory: [],
         history: [],
         createdAt: now,
         updatedAt: now
@@ -1069,11 +1306,32 @@
       return true;
     }
 
-    const TRACKED_ACTION_FIELDS = ['dueDate', 'blocker', 'notes'];
+    const TRACKED_ACTION_FIELDS = ['dueDate', 'blocker', 'owner'];
+
+    function describeActionPatch(patch) {
+      const keys = Object.keys(patch);
+      if (keys.length === 1) {
+        const k = keys[0];
+        if (k === 'status') return 'Change status';
+        if (k === 'priority') return 'Change priority';
+        if (k === 'owner') return 'Change owner';
+        if (k === 'raisedBy') return 'Change raised by';
+        if (k === 'dueDate') return 'Change due date';
+        if (k === 'blocker') return 'Update blocker';
+        if (k === 'title') return 'Rename action';
+      }
+      return 'Update action';
+    }
 
     function updateAction(actionId, patch, { rerender = true, toast = '' } = {}) {
       const act = state.actions.find(a => a.id === actionId);
       if (!act) return;
+      const hasChanges = Object.keys(patch).some(k => String(act[k] ?? '') !== String(patch[k] ?? ''));
+      if (!hasChanges) {
+        if (rerender) render();
+        return;
+      }
+      pushUndoSnapshot(describeActionPatch(patch));
       const now = new Date().toISOString();
       TRACKED_ACTION_FIELDS.forEach(field => {
         if (field in patch) {
@@ -1104,6 +1362,171 @@
       if (toast) showToast(toast);
     }
 
+    function addActionNote(actionId, text) {
+      const trimmed = String(text || '').trim();
+      if (!trimmed) return;
+      const act = state.actions.find(a => a.id === actionId);
+      if (!act) return;
+      pushUndoSnapshot('Add note');
+      normalizeActionNotes(act);
+      const now = new Date().toISOString();
+      act.noteHistory.push({
+        id: uid('note'),
+        text: trimmed,
+        at: now
+      });
+      act.notes = trimmed;
+      act.updatedAt = now;
+      saveState();
+      render();
+      showToast('Note added');
+      setTimeout(() => {
+        const inp = document.getElementById(`add-note-input-${actionId}`);
+        if (inp) inp.focus();
+      }, 20);
+    }
+
+    function deleteActionNote(actionId, noteId) {
+      const act = state.actions.find(a => a.id === actionId);
+      if (!act) return;
+      pushUndoSnapshot('Delete note');
+      normalizeActionNotes(act);
+      act.noteHistory = act.noteHistory.filter(n => n.id !== noteId);
+      const latest = act.noteHistory.length ? act.noteHistory[act.noteHistory.length - 1] : null;
+      act.notes = latest ? latest.text : '';
+      act.updatedAt = new Date().toISOString();
+      saveState();
+      render();
+      showToast('Note removed');
+    }
+
+    function toggleActionExpand(actionId) {
+      if (ui.expandedActions.has(actionId)) {
+        ui.expandedActions.delete(actionId);
+      } else {
+        ui.expandedActions.add(actionId);
+      }
+      render();
+    }
+
+    function collapseAllActions() {
+      if (ui.expandedActions.size > 0) {
+        ui.expandedActions.clear();
+        render();
+      }
+    }
+
+    function startInlineTitleEdit(actionId) {
+      ui.editingTitleForActionId = actionId;
+      render();
+      setTimeout(() => {
+        const inp = document.getElementById(`inline-title-input-${actionId}`);
+        if (inp) {
+          inp.focus();
+          inp.select();
+        }
+      }, 20);
+    }
+
+    function commitInlineTitleEdit(actionId, rawVal) {
+      if (ui.editingTitleForActionId !== actionId) return;
+      const trimmed = String(rawVal || '').trim();
+      ui.editingTitleForActionId = null;
+      if (!trimmed) {
+        render();
+        return;
+      }
+      updateAction(actionId, { title: trimmed });
+    }
+
+    function cancelInlineTitleEdit() {
+      ui.editingTitleForActionId = null;
+      render();
+    }
+
+    function handleInlineOwnerSelect(actionId, value) {
+      if (value === '__add_new__') {
+        ui.addingOwnerForActionId = actionId;
+        render();
+        setTimeout(() => {
+          const inp = document.getElementById(`inline-new-owner-${actionId}`);
+          if (inp) inp.focus();
+        }, 20);
+        return;
+      }
+      ui.addingOwnerForActionId = null;
+      updateAction(actionId, { owner: value });
+    }
+
+    function commitNewInlineOwner(actionId, rawName) {
+      const trimmed = String(rawName || '').trim();
+      ui.addingOwnerForActionId = null;
+      if (!trimmed) {
+        render();
+        return;
+      }
+      updateAction(actionId, { owner: trimmed }, { toast: `Assigned to ${trimmed}` });
+    }
+
+    function cancelNewInlineOwner() {
+      ui.addingOwnerForActionId = null;
+      render();
+    }
+
+    function handleInlineRaisedBySelect(actionId, value) {
+      if (value === '__add_new__') {
+        ui.addingRaisedByForActionId = actionId;
+        render();
+        setTimeout(() => {
+          const inp = document.getElementById(`inline-new-raisedby-${actionId}`);
+          if (inp) inp.focus();
+        }, 20);
+        return;
+      }
+      ui.addingRaisedByForActionId = null;
+      updateAction(actionId, { raisedBy: value });
+    }
+
+    function commitNewInlineRaisedBy(actionId, rawName) {
+      const trimmed = String(rawName || '').trim();
+      ui.addingRaisedByForActionId = null;
+      if (!trimmed) {
+        render();
+        return;
+      }
+      updateAction(actionId, { raisedBy: trimmed }, { toast: `Raised by set to ${trimmed}` });
+    }
+
+    function cancelNewInlineRaisedBy() {
+      ui.addingRaisedByForActionId = null;
+      render();
+    }
+
+    function startInlineBlockerEdit(actionId) {
+      ui.editingBlockerForActionId = actionId;
+      render();
+      setTimeout(() => {
+        const inp = document.getElementById(`inline-blocker-input-${actionId}`);
+        if (inp) {
+          inp.focus();
+          inp.select();
+        }
+      }, 20);
+    }
+
+    function commitInlineBlockerEdit(actionId, rawVal, inputEl = null) {
+      if (inputEl && inputEl.dataset && inputEl.dataset.cancelled === '1') return;
+      const trimmed = String(rawVal || '').trim();
+      ui.editingBlockerForActionId = null;
+      updateAction(actionId, { blocker: trimmed });
+    }
+
+    function cancelInlineBlockerEdit(inputEl = null) {
+      if (inputEl && inputEl.dataset) inputEl.dataset.cancelled = '1';
+      ui.editingBlockerForActionId = null;
+      render();
+    }
+
     function cycleActionStatus(actionId) {
       const act = state.actions.find(a => a.id === actionId);
       if (!act) return;
@@ -1121,9 +1544,16 @@
     }
 
     function deleteAction(actionId) {
+      const act = state.actions.find(a => a.id === actionId);
+      if (!act) return;
+      pushUndoSnapshot('Delete action');
       state.actions = state.actions.filter(a => a.id !== actionId);
+      ui.expandedActions.delete(actionId);
+      if (ui.editingTitleForActionId === actionId) ui.editingTitleForActionId = null;
+      if (ui.addingOwnerForActionId === actionId) ui.addingOwnerForActionId = null;
+      if (ui.addingRaisedByForActionId === actionId) ui.addingRaisedByForActionId = null;
+      if (ui.editingBlockerForActionId === actionId) ui.editingBlockerForActionId = null;
       saveState();
-      if (ui.drawerActionId === actionId) closeDrawer();
       render();
       showToast('Action deleted');
     }
@@ -1131,6 +1561,12 @@
     function updateSession(sessionId, patch, { rerender = false } = {}) {
       const ses = getSession(sessionId);
       if (!ses) return;
+      if ('notes' in patch) {
+        if (ses.notes === patch.notes) return;
+        pushUndoSnapshot('Edit meeting notes', { groupKey: `session_notes_${sessionId}` });
+      } else {
+        pushUndoSnapshot('Change session date');
+      }
       Object.assign(ses, patch);
       saveState();
       if (rerender) render();
@@ -1142,6 +1578,7 @@
       const ses = getSession(sessionId);
       if (!ses) return;
       if (!ses.attendees.includes(trimmed)) {
+        pushUndoSnapshot(`Add attendee ${trimmed}`);
         ses.attendees.push(trimmed);
         const ser = getSeries(ses.seriesId);
         if (ser && !ser.defaultAttendees.includes(trimmed)) {
@@ -1155,6 +1592,7 @@
     function removeSessionAttendee(sessionId, name) {
       const ses = getSession(sessionId);
       if (!ses) return;
+      pushUndoSnapshot(`Remove attendee ${name}`);
       ses.attendees = ses.attendees.filter(a => a !== name);
       saveState();
       render();
@@ -1165,6 +1603,7 @@
       if (!trimmed) return;
       const ses = getSession(sessionId);
       if (!ses) return;
+      pushUndoSnapshot('Add decision');
       ses.decisions = ses.decisions || [];
       ses.decisions.push({ id: uid('dec'), text: trimmed });
       saveState();
@@ -1174,6 +1613,7 @@
     function removeSessionDecision(sessionId, decId) {
       const ses = getSession(sessionId);
       if (!ses) return;
+      pushUndoSnapshot('Remove decision');
       ses.decisions = (ses.decisions || []).filter(d => d.id !== decId);
       saveState();
       render();
@@ -1183,6 +1623,7 @@
       const ser = getSeries(seriesId);
       if (!ser) return;
       if (!confirm(`Delete series "${ser.name}" along with all its sessions and actions?`)) return;
+      pushUndoSnapshot(`Delete "${ser.name}"`);
       state.series = state.series.filter(s => s.id !== seriesId);
       state.sessions = state.sessions.filter(s => s.seriesId !== seriesId);
       state.actions = state.actions.filter(a => a.seriesId !== seriesId);
@@ -1198,6 +1639,7 @@
 
     function clearDemoData() {
       if (!confirm('Clear all sample series, sessions, and actions to start fresh?')) return;
+      pushUndoSnapshot('Clear demo data');
       const today = todayISO();
       const serId = uid('ser');
       const sesId = uid('ses');
@@ -1236,7 +1678,11 @@
       ui.view = 'series';
       ui.activeSeriesId = serId;
       ui.activeSessionId = sesId;
-      ui.drawerActionId = null;
+      ui.expandedActions.clear();
+      ui.editingTitleForActionId = null;
+      ui.addingOwnerForActionId = null;
+      ui.addingRaisedByForActionId = null;
+      ui.editingBlockerForActionId = null;
       render();
       showToast('Demo data cleared — ready for your meetings');
     }
@@ -1494,8 +1940,11 @@
         } else {
           sesActions.forEach(a => {
             lines.push(formatRecapActionLine(a, ses.id, 'markdown', false));
-            if (a.notes && a.notes.trim()) {
-              lines.push(`  - Notes: ${a.notes.trim().replace(/\n+/g, ' ')}`);
+            const notes = getActionNoteHistory(a);
+            if (notes.length) {
+              notes.forEach(n => {
+                lines.push(`  - Note (${formatHistoryDate(n.at)}): ${n.text.replace(/\n+/g, ' ')}`);
+              });
             }
           });
         }
@@ -1559,7 +2008,7 @@
           a.dueDate || '',
           getCarryOverCount(a),
           a.blocker || '',
-          a.notes || ''
+          getAllActionNotesText(a)
         ].map(esc).join(',');
       });
       downloadFile(filename, [headers.map(esc).join(','), ...rows].join('\n'), 'text/csv;charset=utf-8;');
@@ -1569,6 +2018,7 @@
     }
 
     function mergeSingleSeriesExport(parsed) {
+      pushUndoSnapshot(`Import "${parsed.series.name}"`);
       const incomingSeries = parsed.series;
       const incomingSessions = Array.isArray(parsed.sessions) ? parsed.sessions : [];
       const incomingActions = Array.isArray(parsed.actions) ? parsed.actions : [];
@@ -1587,6 +2037,7 @@
       });
 
       incomingActions.forEach(act => {
+        normalizeActionNotes(act);
         const idx = state.actions.findIndex(a => a.id === act.id);
         if (idx >= 0) state.actions[idx] = act;
         else state.actions.push(act);
@@ -1620,11 +2071,13 @@
           if (!parsed.settings || typeof parsed.settings.defaultAttendee !== 'string') {
             parsed.settings = { ...(parsed.settings || {}), defaultAttendee: preservedDefault };
           }
-          state = parsed;
+          pushUndoSnapshot('Import backup');
+          state = normalizeState(parsed);
           saveState();
           ui.activeSeriesId = state.series[0]?.id || null;
           ui.activeSessionId = ui.activeSeriesId ? getLatestSessionId(ui.activeSeriesId) : null;
           ui.view = ui.activeSeriesId ? 'series' : 'all';
+          ui.expandedActions.clear();
           closeModal();
           render();
           showToast('Backup restored successfully');
@@ -1684,8 +2137,101 @@
     }
 
     // =========================================================================
-    // RENDERING: ACTION ROW (SHARED)
+    // RENDERING: ACTION ROW (SHARED — INLINE CONTROLS & EXPANDABLE HISTORY)
     // =========================================================================
+    function renderActionExpandedPanel(a) {
+      const noteHistory = getActionNoteHistory(a);
+      const reversedNotes = [...noteHistory].reverse();
+      const historySessions = (a.sessionIds || []).map(id => getSession(id)).filter(Boolean);
+      const changeCount = Array.isArray(a.history) ? a.history.length : 0;
+
+      return `
+        <div class="expand-enter mt-2.5 ml-7 p-3 rounded-xl bg-[var(--secondary)]/35 border border-[var(--border)] space-y-2.5">
+          <!-- Add Dated Note -->
+          <form onsubmit="event.preventDefault(); const inp = this.querySelector('input'); addActionNote('${a.id}', inp.value); inp.value='';" class="flex items-center gap-2">
+            <input
+              id="add-note-input-${a.id}"
+              type="text"
+              placeholder="Add a dated note or progress update and press Enter…"
+              class="flex-1 text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] focus:outline-none focus:border-[var(--primary)]"
+            />
+            <button type="submit" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90 shrink-0">
+              Add Note
+            </button>
+          </form>
+
+          <!-- Dated Notes History -->
+          ${reversedNotes.length ? `
+            <div class="space-y-1.5">
+              ${reversedNotes.map((n, idx) => {
+                const urls = extractUrls(n.text);
+                return `
+                  <div class="group/note flex items-start gap-2.5 px-2.5 py-2 rounded-lg border ${idx === 0 ? 'bg-[var(--card)] border-[var(--primary)]/30' : 'bg-[var(--card)]/60 border-[var(--border)]'}">
+                    <span class="shrink-0 text-[11px] font-medium tabular-nums px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)] mt-0.5">
+                      ${escapeHtml(formatHistoryDate(n.at))}
+                    </span>
+                    <div class="flex-1 min-w-0 space-y-1">
+                      <div class="text-xs text-[var(--foreground)] whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(n.text)}</div>
+                      ${urls.length ? `
+                        <div class="flex flex-wrap gap-1.5">
+                          ${urls.map(u => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-[var(--link)] hover:underline truncate max-w-full">${escapeHtml(u)}</a>`).join('')}
+                        </div>
+                      ` : ''}
+                    </div>
+                    <button
+                      type="button"
+                      onclick="deleteActionNote('${a.id}', '${n.id}')"
+                      title="Delete note"
+                      class="shrink-0 text-xs text-[var(--muted-foreground)] hover:text-[var(--error)] opacity-0 group-hover/note:opacity-100 transition-opacity px-1"
+                    >×</button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `
+            <div class="text-xs text-[var(--muted-foreground)] italic px-0.5">No notes yet. Add one above to start tracking updates.</div>
+          `}
+
+          <!-- Compact Footer Strip: Collapsible Change & Session History + Subtle Delete Action -->
+          <div class="pt-2 border-t border-[var(--border)] flex items-start justify-between gap-3">
+            <details class="flex-1 min-w-0">
+              <summary class="text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer select-none inline-flex items-center gap-2">
+                <span>Change &amp; Session History</span>
+                <span class="text-[11px] tabular-nums px-1.5 py-0.5 rounded bg-[var(--secondary)]">
+                  ${historySessions.length} session${historySessions.length === 1 ? '' : 's'}${changeCount > 0 ? ` · ${changeCount} change${changeCount === 1 ? '' : 's'}` : ''}
+                </span>
+              </summary>
+              <div class="mt-2.5 space-y-3">
+                <!-- Carry-Over Session History -->
+                <div class="space-y-1">
+                  <div class="text-[11px] font-medium uppercase tracking-wider text-[var(--muted-foreground)]">Sessions</div>
+                  <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                    ${historySessions.map((s, idx) => `
+                      ${idx > 0 ? `<span class="text-[var(--muted-foreground)]">→</span>` : ''}
+                      <span class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] tabular-nums">
+                        ${formatShortDate(s.date)}${idx === 0 ? ' (Origin)' : ''}${a.closedInSessionId === s.id ? ' ✓' : ''}
+                      </span>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <!-- Field Change History -->
+                ${renderActionChangeHistoryHtml(a)}
+              </div>
+            </details>
+
+            <button
+              type="button"
+              onclick="deleteAction('${a.id}')"
+              class="shrink-0 text-xs text-[var(--muted-foreground)] hover:text-[var(--error)] transition-colors px-1.5 py-0.5 rounded hover:bg-[var(--card)]"
+            >
+              Delete Action
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
     function renderActionRow(action, { showSeries = false, sessionId = null } = {}) {
       const carry = getCarryOverCount(action, sessionId);
       const overdue = isOverdue(action);
@@ -1693,12 +2239,27 @@
       const pr = PRIORITY_META[action.priority] || PRIORITY_META.medium;
       const ser = showSeries ? getSeries(action.seriesId) : null;
       const isDone = action.status === 'done';
+      const isExpanded = ui.expandedActions.has(action.id);
+      const noteHistory = getActionNoteHistory(action);
+      const latestNote = noteHistory.length ? noteHistory[noteHistory.length - 1] : null;
+      const earlierCount = noteHistory.length > 1 ? noteHistory.length - 1 : 0;
+
+      const people = getAllPeople();
+      if (action.owner && !people.includes(action.owner)) people.push(action.owner);
+      if (action.raisedBy && !people.includes(action.raisedBy)) people.push(action.raisedBy);
+      people.sort((a, b) => a.localeCompare(b));
+
+      const isEditingTitle = ui.editingTitleForActionId === action.id;
+      const isAddingOwner = ui.addingOwnerForActionId === action.id;
+      const isAddingRaisedBy = ui.addingRaisedByForActionId === action.id;
+      const hasBlocker = Boolean(action.blocker && action.blocker.trim());
+      const showInlineBlockerInput = ui.editingBlockerForActionId === action.id || (action.status === 'blocked' && !hasBlocker);
 
       return `
-        <div class="group row-hover px-3.5 py-2.5 border-b border-[var(--border)] last:border-b-0 transition-colors">
+        <div class="group row-hover action-row-divider px-4 py-3.5 transition-colors ${isExpanded ? 'bg-[var(--secondary)]/15' : ''}">
           <div class="flex items-start gap-3">
             <!-- Quick Done Checkbox -->
-            <button onclick="updateAction('${action.id}', { status: '${isDone ? 'open' : 'done'}' })" title="${isDone ? 'Reopen action' : 'Mark done'}" class="mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
+            <button onclick="updateAction('${action.id}', { status: '${isDone ? 'open' : 'done'}' })" title="${isDone ? 'Reopen action' : 'Mark done'}" class="mt-1 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
               isDone
                 ? 'bg-[var(--success)] border-[var(--success)] text-white'
                 : 'border-[var(--muted-foreground)]/50 hover:border-[var(--primary)]'
@@ -1706,12 +2267,43 @@
               ${isDone ? `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>` : ''}
             </button>
 
-            <!-- Main Content -->
-            <div class="flex-1 min-w-0 space-y-1">
+            <!-- Main Summary Content -->
+            <div class="flex-1 min-w-0 space-y-1.5">
+              <!-- Title Row (click to expand; double-click or hover pencil to edit inline) -->
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <button onclick="openDrawer('${action.id}')" class="text-left text-sm font-medium leading-snug hover:text-[var(--primary)] transition-colors ${isDone ? 'line-through text-[var(--muted-foreground)]' : 'text-[var(--foreground)]'}">
-                  ${escapeHtml(action.title)}
-                </button>
+                ${isEditingTitle ? `
+                  <form onsubmit="event.preventDefault(); commitInlineTitleEdit('${action.id}', this.titleVal.value);" class="flex-1 min-w-[200px] flex items-center gap-1.5">
+                    <input
+                      id="inline-title-input-${action.id}"
+                      name="titleVal"
+                      type="text"
+                      value="${escapeHtml(action.title)}"
+                      onkeydown="if(event.key==='Escape'){ event.stopPropagation(); cancelInlineTitleEdit(); }"
+                      onblur="commitInlineTitleEdit('${action.id}', this.value)"
+                      class="flex-1 min-w-0 text-base font-semibold px-2 py-0.5 rounded border border-[var(--primary)] bg-[var(--card)] text-[var(--foreground)] focus:outline-none"
+                    />
+                  </form>
+                ` : `
+                  <span class="inline-flex items-center gap-1.5 min-w-0">
+                    <button
+                      onclick="toggleActionExpand('${action.id}')"
+                      ondblclick="event.stopPropagation(); startInlineTitleEdit('${action.id}')"
+                      title="Click to expand notes · Double-click to rename"
+                      class="text-left text-base font-semibold leading-snug hover:text-[var(--primary)] transition-colors ${isDone ? 'line-through text-[var(--muted-foreground)]' : 'text-[var(--foreground)]'}"
+                    >
+                      ${escapeHtml(action.title)}
+                    </button>
+                    <button
+                      type="button"
+                      onclick="event.stopPropagation(); startInlineTitleEdit('${action.id}')"
+                      title="Edit title"
+                      aria-label="Edit title"
+                      class="no-print shrink-0 p-0.5 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                    >
+                      <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    </button>
+                  </span>
+                `}
                 ${carry > 0 ? `
                   <span title="Carried over across ${carry} previous session${carry > 1 ? 's' : ''}" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-medium tabular-nums ${carry >= 2 ? 'badge-carry-high' : 'badge-carry'}">
                     ↻ ×${carry}
@@ -1725,8 +2317,8 @@
                 ` : ''}
               </div>
 
-              <!-- Secondary metadata row -->
-              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--muted-foreground)]">
+              <!-- Interactive Summary Metadata Row -->
+              <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-[var(--muted-foreground)]">
                 <!-- Status Pill (click to cycle) -->
                 <button onclick="cycleActionStatus('${action.id}')" title="Click to change status" class="px-1.5 py-0.5 rounded font-medium ${st.badge} hover:opacity-85 transition-opacity">
                   ${st.short}
@@ -1738,43 +2330,155 @@
                   <span>${pr.label}</span>
                 </button>
 
-                <!-- Owner -->
-                <span class="inline-flex items-center gap-1">
-                  <svg class="w-3.5 h-3.5 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                  <span class="${action.owner ? 'text-[var(--foreground)] font-medium' : 'italic'}">${escapeHtml(action.owner || 'Unassigned')}</span>
+                <!-- Inline Owner Dropdown -->
+                ${isAddingOwner ? `
+                  <form onsubmit="event.preventDefault(); commitNewInlineOwner('${action.id}', this.newOwner.value);" class="inline-flex items-center gap-1">
+                    <input
+                      id="inline-new-owner-${action.id}"
+                      name="newOwner"
+                      type="text"
+                      placeholder="New owner name…"
+                      onkeydown="if(event.key==='Escape'){ event.stopPropagation(); cancelNewInlineOwner(); }"
+                      class="w-32 px-1.5 py-0.5 rounded border border-[var(--primary)] bg-[var(--card)] text-xs text-[var(--foreground)] focus:outline-none"
+                    />
+                    <button type="submit" class="px-1.5 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-medium">Save</button>
+                    <button type="button" onclick="cancelNewInlineOwner()" class="px-1 py-0.5 rounded text-[11px] hover:bg-[var(--secondary)]">✕</button>
+                  </form>
+                ` : `
+                  <label class="relative inline-flex items-center gap-1 px-1.5 py-0.5 -mx-1 rounded hover:bg-[var(--secondary)]/80 focus-within:ring-1 focus-within:ring-[var(--primary)] transition-colors cursor-pointer" title="Change owner">
+                    <svg class="w-3.5 h-3.5 opacity-70 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    <span class="${action.owner ? 'text-[var(--foreground)] font-medium' : 'italic text-[var(--muted-foreground)]'}">${escapeHtml(action.owner || 'Unassigned')}</span>
+                    <svg class="w-3 h-3 opacity-55 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                    <select
+                      aria-label="Action owner"
+                      onchange="handleInlineOwnerSelect('${action.id}', this.value)"
+                      class="select-chip-input"
+                    >
+                      <option value="" ${!action.owner ? 'selected' : ''}>Unassigned</option>
+                      ${people.map(p => `<option value="${escapeHtml(p)}" ${action.owner === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}
+                      <option value="__add_new__">+ Add new person…</option>
+                    </select>
+                  </label>
+                `}
+
+                <!-- Inline Compact Due Date Picker Chip -->
+                <span class="group/due inline-flex items-center">
+                  <label class="relative inline-flex items-center gap-1 px-1.5 py-0.5 -mx-1 rounded hover:bg-[var(--secondary)]/80 focus-within:ring-1 focus-within:ring-[var(--primary)] transition-colors cursor-pointer tabular-nums ${overdue ? 'text-[var(--error)] font-medium' : ''}" title="Click to change due date">
+                    <svg class="w-3.5 h-3.5 opacity-70 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    <span>${action.dueDate ? formatShortDate(action.dueDate) : 'No due date'}${overdue ? ' · Overdue' : ''}</span>
+                    <input
+                      type="date"
+                      aria-label="Due date"
+                      value="${action.dueDate || ''}"
+                      onclick="if (this.showPicker) { try { this.showPicker(); } catch (e) {} }"
+                      onchange="updateAction('${action.id}', { dueDate: this.value })"
+                      class="date-chip-input"
+                    />
+                  </label>
+                  ${action.dueDate ? `
+                    <button
+                      type="button"
+                      onclick="updateAction('${action.id}', { dueDate: '' })"
+                      title="Clear due date"
+                      aria-label="Clear due date"
+                      class="no-print ml-0.5 px-1 rounded text-[var(--muted-foreground)] hover:text-[var(--error)] opacity-0 group-hover/due:opacity-100 focus:opacity-100 transition-opacity"
+                    >×</button>
+                  ` : ''}
                 </span>
 
-                <!-- Due Date -->
-                <span class="inline-flex items-center gap-1 tabular-nums ${overdue ? 'text-[var(--error)] font-medium' : ''}">
-                  <svg class="w-3.5 h-3.5 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                  <span>${action.dueDate ? formatShortDate(action.dueDate) : 'No due date'}${overdue ? ' · Overdue' : ''}</span>
-                </span>
-
-                <!-- Raised By -->
-                ${action.raisedBy ? `<span class="hidden sm:inline">Raised by ${escapeHtml(action.raisedBy)}</span>` : ''}
-
-                <!-- Notes indicator -->
-                ${action.notes && action.notes.trim() ? `
-                  <span title="Has notes" class="inline-flex items-center gap-0.5 text-[var(--muted-foreground)]">
-                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                  </span>
-                ` : ''}
+                <!-- Inline Raised By Dropdown (subtle on hover when unset) -->
+                ${isAddingRaisedBy ? `
+                  <form onsubmit="event.preventDefault(); commitNewInlineRaisedBy('${action.id}', this.newRaisedBy.value);" class="inline-flex items-center gap-1">
+                    <span class="text-[11px] opacity-75">Raised by:</span>
+                    <input
+                      id="inline-new-raisedby-${action.id}"
+                      name="newRaisedBy"
+                      type="text"
+                      placeholder="New person…"
+                      onkeydown="if(event.key==='Escape'){ event.stopPropagation(); cancelNewInlineRaisedBy(); }"
+                      class="w-28 px-1.5 py-0.5 rounded border border-[var(--primary)] bg-[var(--card)] text-xs text-[var(--foreground)] focus:outline-none"
+                    />
+                    <button type="submit" class="px-1.5 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-medium">Save</button>
+                    <button type="button" onclick="cancelNewInlineRaisedBy()" class="px-1 py-0.5 rounded text-[11px] hover:bg-[var(--secondary)]">✕</button>
+                  </form>
+                ` : `
+                  <label class="relative hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 -mx-1 rounded hover:bg-[var(--secondary)]/80 focus-within:ring-1 focus-within:ring-[var(--primary)] transition-all cursor-pointer ${action.raisedBy ? '' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'}" title="Change who raised this action">
+                    ${action.raisedBy
+                      ? `<span class="opacity-75">Raised by</span><span>${escapeHtml(action.raisedBy)}</span>`
+                      : `<span class="italic">+ Raised by</span>`
+                    }
+                    <svg class="w-3 h-3 opacity-55 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                    <select
+                      aria-label="Raised by"
+                      onchange="handleInlineRaisedBySelect('${action.id}', this.value)"
+                      class="select-chip-input"
+                    >
+                      <option value="" ${!action.raisedBy ? 'selected' : ''}>${action.raisedBy ? 'None' : '+ Raised by'}</option>
+                      ${people.map(p => `<option value="${escapeHtml(p)}" ${action.raisedBy === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}
+                      <option value="__add_new__">+ Add new person…</option>
+                    </select>
+                  </label>
+                `}
               </div>
 
-              <!-- Blocker Callout -->
-              ${action.blocker && action.blocker.trim() ? `
-                <div class="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs badge-blocked max-w-full">
-                  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                  <span class="truncate">Blocked: ${escapeHtml(action.blocker)}</span>
+              <!-- Blocked By Statement in Summary -->
+              ${showInlineBlockerInput ? `
+                <form onsubmit="event.preventDefault(); commitInlineBlockerEdit('${action.id}', this.blockerVal.value, this.blockerVal);" class="flex items-center gap-1.5 max-w-xl">
+                  <span class="text-xs font-medium text-[var(--error)] shrink-0">Blocked by:</span>
+                  <input
+                    id="inline-blocker-input-${action.id}"
+                    name="blockerVal"
+                    type="text"
+                    value="${escapeHtml(action.blocker || '')}"
+                    placeholder="Who or what is blocking this? (Enter to save)"
+                    onkeydown="if(event.key==='Escape'){ event.stopPropagation(); cancelInlineBlockerEdit(this); }"
+                    onblur="commitInlineBlockerEdit('${action.id}', this.value, this)"
+                    class="flex-1 min-w-0 text-xs px-2 py-0.5 rounded border border-[var(--error)]/50 bg-[var(--card)] text-[var(--foreground)] focus:outline-none focus:border-[var(--error)]"
+                  />
+                </form>
+              ` : hasBlocker ? `
+                <div>
+                  <button
+                    type="button"
+                    onclick="startInlineBlockerEdit('${action.id}')"
+                    title="Click to edit blocker"
+                    class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs badge-blocked max-w-full hover:opacity-90 transition-opacity text-left"
+                  >
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    <span class="truncate"><strong>Blocked by:</strong> ${escapeHtml(action.blocker)}</span>
+                  </button>
                 </div>
+              ` : ''}
+
+              <!-- Default Last Note Preview (visible when collapsed) -->
+              ${!isExpanded && latestNote ? `
+                <button
+                  type="button"
+                  onclick="toggleActionExpand('${action.id}')"
+                  title="Click to view full note history"
+                  class="w-full text-left flex items-start gap-1.5 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors pt-0.5"
+                >
+                  <svg class="w-3.5 h-3.5 shrink-0 mt-0.5 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                  <span class="shrink-0 tabular-nums font-medium opacity-80">${escapeHtml(formatHistoryDate(latestNote.at))} ·</span>
+                  <span class="truncate flex-1 min-w-0">${escapeHtml(latestNote.text)}</span>
+                  ${earlierCount > 0 ? `<span class="shrink-0 text-[11px] px-1.5 py-0 rounded bg-[var(--secondary)] text-[var(--muted-foreground)] tabular-nums">+${earlierCount} earlier</span>` : ''}
+                </button>
               ` : ''}
             </div>
 
-            <!-- Edit / Details Button -->
-            <button onclick="openDrawer('${action.id}')" title="Edit details" class="no-print shrink-0 px-2 py-1 rounded-md text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] opacity-70 group-hover:opacity-100 transition-all">
-              Details
+            <!-- Expand / Collapse Toggle Button -->
+            <button
+              onclick="toggleActionExpand('${action.id}')"
+              aria-expanded="${isExpanded}"
+              title="${isExpanded ? 'Collapse notes & history' : 'Expand notes & history'}"
+              class="no-print shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] ${isExpanded ? 'bg-[var(--secondary)] text-[var(--foreground)] opacity-100' : 'opacity-75 group-hover:opacity-100'} transition-all"
+            >
+              <span>${isExpanded ? 'Hide' : (noteHistory.length ? `Notes (${noteHistory.length})` : 'Notes')}</span>
+              <svg class="w-3.5 h-3.5 transition-transform duration-150 ${isExpanded ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
             </button>
           </div>
+
+          ${isExpanded ? renderActionExpandedPanel(action) : ''}
         </div>
       `;
     }
@@ -1825,12 +2529,14 @@
 
       return `
         <!-- Header -->
-        <div class="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
-          <div class="min-w-0 space-y-1">
+        <div class="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
+          <div class="min-w-0 space-y-1.5">
             <div class="flex items-center gap-2.5 flex-wrap">
-              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${escapeHtml(series.color)}"></span>
-              <h1 class="text-xl font-semibold tracking-tight truncate">${escapeHtml(series.name)}</h1>
-              <button onclick="openSeriesModal('${series.id}')" title="Edit series name, cadence &amp; scheduled days" class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-medium transition-colors">
+              <span class="inline-flex items-center gap-2.5 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${escapeHtml(series.color)}"></span>
+                <h1 class="text-xl font-semibold tracking-tight truncate">${escapeHtml(series.name)}</h1>
+              </span>
+              <button onclick="openSeriesModal('${series.id}')" title="Edit series name, cadence &amp; scheduled days" class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-medium transition-colors shrink-0">
                 <span>${escapeHtml(formatSeriesCadence(series))}</span>
                 <svg class="w-3 h-3 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
               </button>
@@ -1854,6 +2560,7 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2 shrink-0">
+            ${renderUndoRedoButtons()}
             <button onclick="promptNewSession('${series.id}')" title="Start a new session and carry over ${openInSeries} open actions" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90 transition-opacity flex items-center gap-1.5">
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               New Session${openInSeries > 0 ? ` (↻ ${openInSeries})` : ''}
@@ -1948,7 +2655,7 @@
           </div>
 
           <!-- Quick-Capture Command Bar -->
-          <div class="no-print bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 shadow-sm space-y-2">
+          <div class="no-print bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2.5 shadow-sm">
             <form onsubmit="event.preventDefault(); const inp = document.getElementById('quick-capture-input'); addActionFromQuickCapture('${series.id}', '${session.id}', inp.value);" class="flex items-center gap-2">
               <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               <input
@@ -1956,7 +2663,7 @@
                 type="text"
                 value="${escapeHtml(ui.quickCaptureDraft)}"
                 oninput="ui.quickCaptureDraft = this.value; updateQuickCapturePreview(this.value);"
-                placeholder='Capture action… e.g. Send Q4 deck @Alex !high due:fri by:Maya blk:"Waiting on design"'
+                placeholder="Add an action…"
                 class="flex-1 text-sm focus:outline-none min-w-0"
                 autocomplete="off"
               />
@@ -1964,9 +2671,10 @@
                 Add
               </button>
             </form>
-            <div id="quick-capture-preview" class="flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
-              ${renderQuickCapturePreviewHtml(ui.quickCaptureDraft)}
-            </div>
+            ${(() => {
+              const previewHtml = renderQuickCapturePreviewHtml(ui.quickCaptureDraft);
+              return `<div id="quick-capture-preview" class="${previewHtml ? 'mt-2 flex' : 'hidden'} flex-wrap items-center gap-1.5 text-xs text-[var(--muted-foreground)]">${previewHtml}</div>`;
+            })()}
           </div>
 
           <!-- Actions Card -->
@@ -1989,7 +2697,7 @@
                   </button>
                 `).join('')}
               </div>
-              <span class="text-xs text-[var(--muted-foreground)] hidden sm:inline">Click status or priority to cycle · Click title for details</span>
+              <span class="text-xs text-[var(--muted-foreground)] hidden sm:inline">Click title to expand · Owner &amp; date editable inline</span>
             </div>
 
             ${filteredActions.length
@@ -2053,9 +2761,7 @@
     }
 
     function renderQuickCapturePreviewHtml(raw) {
-      if (!raw || !raw.trim()) {
-        return `<span>Shorthand: <code class="px-1 py-0.5 rounded bg-[var(--secondary)]">@owner</code> <code class="px-1 py-0.5 rounded bg-[var(--secondary)]">!high</code> <code class="px-1 py-0.5 rounded bg-[var(--secondary)]">due:fri</code> <code class="px-1 py-0.5 rounded bg-[var(--secondary)]">by:requester</code> <code class="px-1 py-0.5 rounded bg-[var(--secondary)]">blk:"blocker"</code></span>`;
-      }
+      if (!raw || !raw.trim()) return '';
       const p = parseQuickCapture(raw);
       const chips = [];
       if (p.owner) chips.push(`<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)]">Owner: <strong>${escapeHtml(p.owner)}</strong></span>`);
@@ -2065,12 +2771,17 @@
       if (p.blocker) chips.push(`<span class="px-1.5 py-0.5 rounded badge-blocked">Blocker: <strong>${escapeHtml(p.blocker)}</strong></span>`);
       return chips.length
         ? `<span class="text-[var(--muted-foreground)]">Detected:</span> ${chips.join(' ')}`
-        : `<span>Press <strong>Enter</strong> to add action</span>`;
+        : '';
     }
 
     function updateQuickCapturePreview(val) {
       const el = document.getElementById('quick-capture-preview');
-      if (el) el.innerHTML = renderQuickCapturePreviewHtml(val);
+      if (!el) return;
+      const html = renderQuickCapturePreviewHtml(val);
+      el.innerHTML = html;
+      el.classList.toggle('hidden', !html);
+      el.classList.toggle('flex', Boolean(html));
+      el.classList.toggle('mt-2', Boolean(html));
     }
 
     // =========================================================================
@@ -2088,7 +2799,8 @@
         if (f.overdueOnly && !isOverdue(a)) return false;
         if (f.carriedOnly && getCarryOverCount(a) === 0) return false;
         if (q) {
-          const hay = `${a.title} ${a.owner} ${a.raisedBy} ${a.blocker} ${a.notes}`.toLowerCase();
+          const notesHay = getActionNoteHistory(a).map(n => n.text).join(' ');
+          const hay = `${a.title} ${a.owner} ${a.raisedBy} ${a.blocker} ${notesHay}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -2121,6 +2833,7 @@
             <p class="text-xs text-[var(--muted-foreground)]">Unified tracker across every meeting series</p>
           </div>
           <div class="flex items-center gap-2">
+            ${renderUndoRedoButtons()}
             <button onclick="exportCSV(getFilteredGlobalActions(), 'cadence-filtered-actions-${todayISO()}.csv')" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-xs font-medium transition-colors">
               Export CSV (${filtered.length})
             </button>
@@ -2228,11 +2941,14 @@
             <h1 class="text-xl font-semibold tracking-tight">By Person</h1>
             <p class="text-xs text-[var(--muted-foreground)]">Review open commitments and requested follow-ups per teammate</p>
           </div>
-          ${sel ? `
-            <button onclick="copyText(buildPersonFollowUp('${escapeHtml(sel).replace(/'/g, "\\'")}'), 'Copied follow-up list for ${escapeHtml(sel).replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90 transition-opacity">
-              Copy Follow-Up for ${escapeHtml(sel)}
-            </button>
-          ` : ''}
+          <div class="flex items-center gap-2">
+            ${renderUndoRedoButtons()}
+            ${sel ? `
+              <button onclick="copyText(buildPersonFollowUp('${escapeHtml(sel).replace(/'/g, "\\'")}'), 'Copied follow-up list for ${escapeHtml(sel).replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90 transition-opacity">
+                Copy Follow-Up for ${escapeHtml(sel)}
+              </button>
+            ` : ''}
+          </div>
         </div>
 
         <!-- Person Selector Pills -->
@@ -2281,19 +2997,8 @@
     }
 
     // =========================================================================
-    // DETAIL DRAWER
+    // CHANGE HISTORY HELPERS
     // =========================================================================
-    function openDrawer(actionId) {
-      ui.drawerActionId = actionId;
-      renderDrawer();
-      document.getElementById('detail-drawer-wrap').classList.remove('hidden');
-    }
-
-    function closeDrawer() {
-      ui.drawerActionId = null;
-      document.getElementById('detail-drawer-wrap').classList.add('hidden');
-    }
-
     function formatHistoryDate(iso) {
       if (!iso) return '';
       const d = new Date(iso);
@@ -2309,7 +3014,7 @@
 
     function renderActionChangeHistoryHtml(action) {
       const entries = Array.isArray(action.history) ? [...action.history].reverse() : [];
-      const fieldLabels = { dueDate: 'Due Date', blocker: 'Blocker', notes: 'Notes' };
+      const fieldLabels = { dueDate: 'Due Date', blocker: 'Blocked By', owner: 'Owner', notes: 'Notes' };
 
       const itemsHtml = entries.map(entry => {
         const label = fieldLabels[entry.field] || entry.field;
@@ -2324,6 +3029,12 @@
           else if (from && !to) desc = `Cleared (was ${escapeHtml(formatShortDate(from))})`;
           else desc = `${escapeHtml(formatShortDate(from))} → ${escapeHtml(formatShortDate(to))}`;
           bodyHtml = `<div class="text-xs text-[var(--foreground)] tabular-nums">${desc}</div>`;
+        } else if (entry.field === 'owner') {
+          let desc = '';
+          if (!from && to) desc = `Assigned to ${escapeHtml(to)}`;
+          else if (from && !to) desc = `Unassigned (was ${escapeHtml(from)})`;
+          else desc = `${escapeHtml(from)} → ${escapeHtml(to)}`;
+          bodyHtml = `<div class="text-xs text-[var(--foreground)] break-words">${desc}</div>`;
         } else if (entry.field === 'blocker') {
           let desc = '';
           if (!from && to) desc = `Set: "${escapeHtml(to)}"`;
@@ -2361,7 +3072,7 @@
         }
 
         return `
-          <div class="p-2.5 rounded-lg bg-[var(--secondary)]/40 border border-[var(--border)] space-y-1">
+          <div class="p-2 rounded-lg bg-[var(--card)] border border-[var(--border)] space-y-0.5">
             <div class="flex items-center justify-between gap-2 text-[11px]">
               <span class="font-medium text-[var(--foreground)]">${escapeHtml(label)}</span>
               <span class="text-[var(--muted-foreground)] tabular-nums">${escapeHtml(dateStr)}</span>
@@ -2372,141 +3083,12 @@
       }).join('');
 
       return `
-        <div class="space-y-2 pt-2 border-t border-[var(--border)]">
-          <div class="flex items-center justify-between">
-            <div class="text-xs font-medium text-[var(--muted-foreground)]">Change History${entries.length ? ` (${entries.length})` : ''}</div>
-          </div>
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-medium uppercase tracking-wider text-[var(--muted-foreground)]">Field Changes${entries.length ? ` (${entries.length})` : ''}</div>
           ${entries.length
-            ? `<div class="space-y-2">${itemsHtml}</div>`
-            : `<div class="text-xs text-[var(--muted-foreground)]">No changes to due date, blocker, or notes yet.</div>`
+            ? `<div class="space-y-1.5">${itemsHtml}</div>`
+            : `<div class="text-xs text-[var(--muted-foreground)]">No changes to owner, due date, or blocker yet.</div>`
           }
-        </div>
-      `;
-    }
-
-    function renderDrawer() {
-      const wrap = document.getElementById('detail-drawer');
-      const a = state.actions.find(x => x.id === ui.drawerActionId);
-      if (!a) return;
-
-      const ser = getSeries(a.seriesId);
-      const carry = getCarryOverCount(a);
-      const urls = extractUrls(a.notes);
-      const historySessions = (a.sessionIds || []).map(id => getSession(id)).filter(Boolean);
-
-      wrap.innerHTML = `
-        <div class="h-14 px-4 flex items-center justify-between border-b border-[var(--border)] shrink-0">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="text-sm font-semibold truncate">Action Details</span>
-            ${carry > 0 ? `<span class="px-1.5 py-0.5 rounded text-xs font-medium ${carry >= 2 ? 'badge-carry-high' : 'badge-carry'}">Carried ×${carry}</span>` : ''}
-          </div>
-          <button onclick="closeDrawer()" class="p-1.5 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          </button>
-        </div>
-
-        <div class="flex-1 overflow-y-auto p-4 space-y-4">
-          <!-- Title -->
-          <div class="space-y-1">
-            <label class="text-xs font-medium text-[var(--muted-foreground)]">Action Title</label>
-            <textarea
-              rows="2"
-              onchange="updateAction('${a.id}', { title: this.value.trim() || 'Untitled action' })"
-              class="w-full text-sm font-medium px-3 py-2 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--primary)] resize-none"
-            >${escapeHtml(a.title)}</textarea>
-          </div>
-
-          <!-- Status & Priority -->
-          <div class="grid grid-cols-2 gap-3">
-            <div class="space-y-1">
-              <label class="text-xs font-medium text-[var(--muted-foreground)]">Status</label>
-              <select onchange="updateAction('${a.id}', { status: this.value }); renderDrawer();" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
-                ${STATUS_ORDER.map(st => `<option value="${st}" ${a.status === st ? 'selected' : ''}>${STATUS_META[st].label}</option>`).join('')}
-              </select>
-            </div>
-            <div class="space-y-1">
-              <label class="text-xs font-medium text-[var(--muted-foreground)]">Priority</label>
-              <select onchange="updateAction('${a.id}', { priority: this.value }); renderDrawer();" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
-                ${PRIORITY_ORDER.map(pr => `<option value="${pr}" ${a.priority === pr ? 'selected' : ''}>${PRIORITY_META[pr].label}</option>`).join('')}
-              </select>
-            </div>
-          </div>
-
-          <!-- Owner & Raised By -->
-          <div class="grid grid-cols-2 gap-3">
-            <div class="space-y-1">
-              <label class="text-xs font-medium text-[var(--muted-foreground)]">Owner / Assignee</label>
-              <input type="text" list="people-datalist" value="${escapeHtml(a.owner || '')}" placeholder="Unassigned" onchange="updateAction('${a.id}', { owner: this.value.trim() })" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]" />
-            </div>
-            <div class="space-y-1">
-              <label class="text-xs font-medium text-[var(--muted-foreground)]">Raised By / Requester</label>
-              <input type="text" list="people-datalist" value="${escapeHtml(a.raisedBy || '')}" placeholder="Optional" onchange="updateAction('${a.id}', { raisedBy: this.value.trim() })" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]" />
-            </div>
-          </div>
-
-          <!-- Due Date & Series -->
-          <div class="grid grid-cols-2 gap-3">
-            <div class="space-y-1">
-              <label class="text-xs font-medium text-[var(--muted-foreground)]">Due Date</label>
-              <input type="date" value="${a.dueDate || ''}" onchange="updateAction('${a.id}', { dueDate: this.value }); renderDrawer();" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-[var(--border)] tabular-nums focus:outline-none focus:border-[var(--primary)]" />
-            </div>
-            <div class="space-y-1">
-              <label class="text-xs font-medium text-[var(--muted-foreground)]">Meeting Series</label>
-              <div class="text-sm px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--muted-foreground)] truncate">
-                ${escapeHtml(ser ? ser.name : 'Unknown')}
-              </div>
-            </div>
-          </div>
-
-          <!-- Blocker / Waiting On -->
-          <div class="space-y-1">
-            <div class="flex items-center justify-between">
-              <label class="text-xs font-medium text-[var(--muted-foreground)]">Blocker / Waiting On</label>
-              ${a.blocker && a.status !== 'blocked' ? `<button onclick="updateAction('${a.id}', { status: 'blocked' }); renderDrawer();" class="text-xs text-[var(--error)] hover:underline">Mark as Blocked</button>` : ''}
-            </div>
-            <input type="text" value="${escapeHtml(a.blocker || '')}" placeholder="What or who is this waiting on?" onchange="updateAction('${a.id}', { blocker: this.value.trim() }); renderDrawer();" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]" />
-          </div>
-
-          <!-- Notes & Context -->
-          <div class="space-y-1">
-            <label class="text-xs font-medium text-[var(--muted-foreground)]">Notes &amp; Context</label>
-            <textarea
-              rows="5"
-              placeholder="Add details, links, or progress updates…"
-              onchange="updateAction('${a.id}', { notes: this.value }); renderDrawer();"
-              class="w-full text-sm px-3 py-2 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--primary)] resize-y"
-            >${escapeHtml(a.notes || '')}</textarea>
-            ${urls.length ? `
-              <div class="pt-1 flex flex-wrap gap-1.5">
-                ${urls.map(u => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" class="text-xs text-[var(--link)] hover:underline truncate max-w-full">${escapeHtml(u)}</a>`).join('')}
-              </div>
-            ` : ''}
-          </div>
-
-          <!-- Carry-Over Session History -->
-          <div class="space-y-1.5 pt-2 border-t border-[var(--border)]">
-            <div class="text-xs font-medium text-[var(--muted-foreground)]">Session History</div>
-            <div class="flex flex-wrap items-center gap-1.5 text-xs">
-              ${historySessions.map((s, idx) => `
-                ${idx > 0 ? `<span class="text-[var(--muted-foreground)]">→</span>` : ''}
-                <span class="px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)] tabular-nums">
-                  ${formatShortDate(s.date)}${idx === 0 ? ' (Origin)' : ''}${a.closedInSessionId === s.id ? ' ✓' : ''}
-                </span>
-              `).join('')}
-            </div>
-          </div>
-
-          <!-- Change History (Due Date, Blocker, Notes) -->
-          ${renderActionChangeHistoryHtml(a)}
-        </div>
-
-        <div class="p-3.5 border-t border-[var(--border)] flex items-center justify-between shrink-0">
-          <button onclick="deleteAction('${a.id}')" class="px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--error)] hover:bg-[var(--secondary)] transition-colors">
-            Delete Action
-          </button>
-          <button onclick="closeDrawer()" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">
-            Done
-          </button>
         </div>
       `;
     }
@@ -2904,7 +3486,8 @@
           <div class="space-y-1.5 pt-2 border-t border-[var(--border)]">
             <div class="font-semibold text-sm">Keyboard Shortcuts</div>
             <div class="flex justify-between py-1"><span>Focus quick-capture bar</span><kbd class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono">N</kbd> or <kbd class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono">/</kbd></div>
-            <div class="flex justify-between py-1"><span>Close detail drawer or modal</span><kbd class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono">Esc</kbd></div>
+            <div class="flex justify-between py-1"><span>Undo / Redo last change</span><span><kbd class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono">Ctrl+Z</kbd> / <kbd class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono">Ctrl+Y</kbd></span></div>
+            <div class="flex justify-between py-1"><span>Close modal or collapse expanded actions</span><kbd class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono">Esc</kbd></div>
             <div class="flex justify-between py-1"><span>Open this cheat sheet</span><kbd class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono">?</kbd></div>
           </div>
         </div>
@@ -2925,20 +3508,34 @@
       } else {
         main.innerHTML = renderSeriesView();
       }
-      if (ui.drawerActionId) {
-        renderDrawer();
-      }
+      syncUndoRedoButtons();
     }
 
     document.addEventListener('keydown', (e) => {
       const tag = (e.target.tagName || '').toLowerCase();
       const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
       if (e.key === 'Escape') {
-        closeModal();
-        closeDrawer();
+        const modalOpen = !document.getElementById('modal-wrap').classList.contains('hidden');
+        if (modalOpen) {
+          closeModal();
+        } else {
+          collapseAllActions();
+        }
         return;
       }
       if (isTyping) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+        return;
+      }
+      if (mod && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        redo();
+        return;
+      }
       if (e.key === 'n' || e.key === 'N' || e.key === '/') {
         const inp = document.getElementById('quick-capture-input');
         if (inp) {
