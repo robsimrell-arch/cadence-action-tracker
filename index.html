@@ -653,14 +653,16 @@
     // APPLICATION STATE
     // =========================================================================
     let state = loadState();
+    const firstActiveSeries = state.series.find(s => !s.archived) || state.series[0] || null;
     let ui = {
-      view: state.series.length ? 'series' : 'all', // 'series' | 'all' | 'people'
-      activeSeriesId: state.series[0]?.id || null,
+      view: firstActiveSeries ? 'series' : 'all', // 'series' | 'all' | 'people'
+      activeSeriesId: firstActiveSeries?.id || null,
       activeSessionId: null,
       selectedPerson: null,
       sessionFilter: 'all', // 'all' | 'open' | 'blocked' | 'carried' | 'done'
       sessionNotesExpanded: false,
       seriesMenuOpen: false,
+      archivedSeriesExpanded: false,
       globalFilters: {
         search: '',
         seriesId: 'all',
@@ -669,12 +671,14 @@
         priority: 'all',
         overdueOnly: false,
         carriedOnly: false,
+        includeArchived: false,
         sortBy: 'dueDate'
       },
       expandedActions: new Set(),
       editingTitleForActionId: null,
       addingOwnerForActionId: null,
       addingRaisedByForActionId: null,
+      addingAttendeeForSessionId: null,
       editingBlockerForActionId: null,
       recapFormat: 'markdown',
       recapGroupBy: 'status',
@@ -828,6 +832,23 @@
     // =========================================================================
     function getSeries(id) {
       return state.series.find(s => s.id === id) || null;
+    }
+
+    function isSeriesArchived(seriesOrId) {
+      const ser = typeof seriesOrId === 'string' ? getSeries(seriesOrId) : seriesOrId;
+      return Boolean(ser && ser.archived);
+    }
+
+    function isActionArchived(action) {
+      return Boolean(action && isSeriesArchived(action.seriesId));
+    }
+
+    function getActiveSeriesList() {
+      return state.series.filter(s => !s.archived);
+    }
+
+    function getArchivedSeriesList() {
+      return state.series.filter(s => Boolean(s.archived));
     }
 
     function getSeriesSessions(seriesId) {
@@ -1070,6 +1091,7 @@
       ui.editingTitleForActionId = null;
       ui.addingOwnerForActionId = null;
       ui.addingRaisedByForActionId = null;
+      ui.addingAttendeeForSessionId = null;
       ui.editingBlockerForActionId = null;
       undoHistory.lastGroupKey = null;
       saveState();
@@ -1601,6 +1623,35 @@
       }
     }
 
+    function handleAddAttendeeSelect(sessionId, value) {
+      if (value === '__add_new__') {
+        ui.addingAttendeeForSessionId = sessionId;
+        render();
+        setTimeout(() => {
+          const inp = document.getElementById(`inline-new-attendee-${sessionId}`);
+          if (inp) inp.focus();
+        }, 20);
+        return;
+      }
+      ui.addingAttendeeForSessionId = null;
+      if (value) addSessionAttendee(sessionId, value);
+    }
+
+    function commitNewInlineAttendee(sessionId, rawName) {
+      const trimmed = String(rawName || '').trim();
+      ui.addingAttendeeForSessionId = null;
+      if (!trimmed) {
+        render();
+        return;
+      }
+      addSessionAttendee(sessionId, trimmed);
+    }
+
+    function cancelNewInlineAttendee() {
+      ui.addingAttendeeForSessionId = null;
+      render();
+    }
+
     function addSessionAttendee(sessionId, name) {
       const trimmed = name.trim();
       if (!trimmed) return;
@@ -1648,6 +1699,40 @@
       render();
     }
 
+    function archiveSeries(seriesId) {
+      const ser = getSeries(seriesId);
+      if (!ser || ser.archived) return;
+      pushUndoSnapshot(`Archive "${ser.name}"`);
+      ser.archived = true;
+      ser.archivedAt = new Date().toISOString();
+      saveState();
+      if (ui.activeSeriesId === seriesId) {
+        const nextActive = getActiveSeriesList()[0] || null;
+        if (nextActive) {
+          ui.activeSeriesId = nextActive.id;
+          ui.activeSessionId = getLatestSessionId(nextActive.id);
+        } else {
+          ui.archivedSeriesExpanded = true;
+        }
+      }
+      render();
+      showToast(`Archived "${ser.name}"`);
+    }
+
+    function unarchiveSeries(seriesId) {
+      const ser = getSeries(seriesId);
+      if (!ser || !ser.archived) return;
+      pushUndoSnapshot(`Restore "${ser.name}"`);
+      ser.archived = false;
+      delete ser.archivedAt;
+      saveState();
+      ui.view = 'series';
+      ui.activeSeriesId = ser.id;
+      ui.activeSessionId = getLatestSessionId(ser.id);
+      render();
+      showToast(`Restored "${ser.name}"`);
+    }
+
     function deleteSeries(seriesId) {
       const ser = getSeries(seriesId);
       if (!ser) return;
@@ -1658,7 +1743,8 @@
       state.actions = state.actions.filter(a => a.seriesId !== seriesId);
       saveState();
       if (ui.activeSeriesId === seriesId) {
-        ui.activeSeriesId = state.series[0]?.id || null;
+        const nextSeries = getActiveSeriesList()[0] || state.series[0] || null;
+        ui.activeSeriesId = nextSeries?.id || null;
         ui.activeSessionId = ui.activeSeriesId ? getLatestSessionId(ui.activeSeriesId) : null;
         if (!ui.activeSeriesId) ui.view = 'all';
       }
@@ -1711,6 +1797,7 @@
       ui.editingTitleForActionId = null;
       ui.addingOwnerForActionId = null;
       ui.addingRaisedByForActionId = null;
+      ui.addingAttendeeForSessionId = null;
       ui.editingBlockerForActionId = null;
       render();
       showToast('Demo data cleared — ready for your meetings');
@@ -1867,7 +1954,7 @@
     }
 
     function buildPersonFollowUp(person) {
-      const assigned = state.actions.filter(a => a.owner === person && a.status !== 'done');
+      const assigned = state.actions.filter(a => a.owner === person && a.status !== 'done' && !isActionArchived(a));
       const lines = [`Action items for ${person} (${assigned.length} open):`, ''];
       if (!assigned.length) {
         lines.push('No open actions.');
@@ -2103,7 +2190,8 @@
           pushUndoSnapshot('Import backup');
           state = normalizeState(parsed);
           saveState();
-          ui.activeSeriesId = state.series[0]?.id || null;
+          const firstActive = getActiveSeriesList()[0] || state.series[0] || null;
+          ui.activeSeriesId = firstActive?.id || null;
           ui.activeSessionId = ui.activeSeriesId ? getLatestSessionId(ui.activeSeriesId) : null;
           ui.view = ui.activeSeriesId ? 'series' : 'all';
           ui.expandedActions.clear();
@@ -2121,7 +2209,7 @@
     // RENDERING: SIDEBAR
     // =========================================================================
     function renderSidebar() {
-      const openCount = state.actions.filter(a => a.status !== 'done').length;
+      const openCount = state.actions.filter(a => a.status !== 'done' && !isActionArchived(a)).length;
       const peopleCount = getAllPeople().length;
 
       document.getElementById('badge-global-open').textContent = openCount;
@@ -2136,26 +2224,53 @@
         ui.view === 'people' ? 'bg-[var(--card)] text-[var(--foreground)] shadow-sm border border-[var(--border)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]'
       }`;
 
+      const activeSeries = getActiveSeriesList();
+      const archivedSeries = getArchivedSeriesList();
+      const viewingArchived = ui.view === 'series' && isSeriesArchived(ui.activeSeriesId);
+      const showArchivedList = ui.archivedSeriesExpanded || viewingArchived;
+
+      const renderSeriesNavItem = (s, isArchived = false) => {
+        const active = ui.view === 'series' && ui.activeSeriesId === s.id;
+        const openInSeries = state.actions.filter(a => a.seriesId === s.id && a.status !== 'done').length;
+        return `
+          <button onclick="setView('series', '${s.id}')" class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-sm transition-colors ${
+            active
+              ? 'bg-[var(--card)] text-[var(--foreground)] font-medium shadow-sm border border-[var(--border)]'
+              : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]'
+          } ${isArchived && !active ? 'opacity-75' : ''}">
+            <span class="flex items-center gap-2 min-w-0">
+              <span class="w-2 h-2 rounded-full shrink-0 ${isArchived ? 'opacity-50' : ''}" style="background:${escapeHtml(s.color || '#2563eb')}"></span>
+              <span class="truncate">${escapeHtml(s.name)}</span>
+            </span>
+            ${!isArchived && openInSeries > 0 ? `<span class="text-xs tabular-nums px-1.5 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--muted-foreground)] shrink-0">${openInSeries}</span>` : ''}
+          </button>
+        `;
+      };
+
       const seriesEl = document.getElementById('sidebar-series-list');
-      if (!state.series.length) {
-        seriesEl.innerHTML = `<div class="px-2.5 py-2 text-xs text-[var(--muted-foreground)]">No series yet</div>`;
-      } else {
-        seriesEl.innerHTML = state.series.map(s => {
-          const active = ui.view === 'series' && ui.activeSeriesId === s.id;
-          const openInSeries = state.actions.filter(a => a.seriesId === s.id && a.status !== 'done').length;
-          return `
-            <button onclick="setView('series', '${s.id}')" class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-sm transition-colors ${
-              active ? 'bg-[var(--card)] text-[var(--foreground)] font-medium shadow-sm border border-[var(--border)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]'
-            }">
-              <span class="flex items-center gap-2 min-w-0">
-                <span class="w-2 h-2 rounded-full shrink-0" style="background:${escapeHtml(s.color || '#2563eb')}"></span>
-                <span class="truncate">${escapeHtml(s.name)}</span>
-              </span>
-              ${openInSeries > 0 ? `<span class="text-xs tabular-nums px-1.5 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--muted-foreground)] shrink-0">${openInSeries}</span>` : ''}
-            </button>
-          `;
-        }).join('');
-      }
+      const activeHtml = activeSeries.length
+        ? activeSeries.map(s => renderSeriesNavItem(s, false)).join('')
+        : `<div class="px-2.5 py-2 text-xs text-[var(--muted-foreground)]">${archivedSeries.length ? 'No active series' : 'No series yet'}</div>`;
+
+      const archivedHtml = archivedSeries.length ? `
+        <div class="pt-3 mt-2 border-t border-[var(--border)]/70 space-y-0.5">
+          <button
+            type="button"
+            onclick="ui.archivedSeriesExpanded = !ui.archivedSeriesExpanded; render();"
+            aria-expanded="${showArchivedList}"
+            class="w-full px-2 py-1 flex items-center justify-between text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
+          >
+            <span class="inline-flex items-center gap-1.5 uppercase tracking-wider">
+              <svg class="w-3.5 h-3.5 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+              <span>Archived (${archivedSeries.length})</span>
+            </span>
+            <svg class="w-3.5 h-3.5 transition-transform duration-150 ${showArchivedList ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          ${showArchivedList ? `<div class="space-y-0.5">${archivedSeries.map(s => renderSeriesNavItem(s, true)).join('')}</div>` : ''}
+        </div>
+      ` : '';
+
+      seriesEl.innerHTML = activeHtml + archivedHtml;
 
       const demoBanner = document.getElementById('demo-banner');
       if (state.isDemoData) {
@@ -2547,6 +2662,7 @@
         return (PRIORITY_META[b.priority]?.rank || 0) - (PRIORITY_META[a.priority]?.rank || 0);
       });
 
+      const isArchived = Boolean(series.archived);
       const isLatestSession = session && sessions[0] && session.id === sessions[0].id;
       const carriedCount = session ? allSessionActions.filter(a => getCarryOverCount(a, session.id) > 0).length : 0;
       const blockedCount = allSessionActions.filter(a => a.status === 'blocked' || Boolean(a.blocker)).length;
@@ -2566,12 +2682,15 @@
           <div class="min-w-0 space-y-1.5">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="inline-flex items-center gap-2.5 min-w-0">
-                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${escapeHtml(series.color)}"></span>
+                <span class="w-2.5 h-2.5 rounded-full shrink-0 ${isArchived ? 'opacity-50' : ''}" style="background:${escapeHtml(series.color)}"></span>
                 <h1 class="text-xl font-semibold tracking-tight truncate">${escapeHtml(series.name)}</h1>
               </span>
               <span class="text-xs px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--muted-foreground)] font-medium shrink-0">
                 ${escapeHtml(formatSeriesCadence(series))}
               </span>
+              ${isArchived ? `
+                <span class="text-xs px-2 py-0.5 rounded-md badge-carry font-medium shrink-0">Archived</span>
+              ` : ''}
             </div>
             ${session ? `
               <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)]">
@@ -2592,10 +2711,17 @@
 
           <div class="flex flex-wrap items-center gap-2 shrink-0">
             ${renderUndoRedoButtons()}
-            <button onclick="promptNewSession('${series.id}')" title="Start a new session and carry over ${openInSeries} open actions" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90 transition-opacity flex items-center gap-1.5">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              New Session${openInSeries > 0 ? ` (↻ ${openInSeries})` : ''}
-            </button>
+            ${isArchived ? `
+              <button onclick="unarchiveSeries('${series.id}')" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90 transition-opacity flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 11 12 6 7 11"/><line x1="12" y1="6" x2="12" y2="18"/><path d="M3 19h18"/></svg>
+                Restore Series
+              </button>
+            ` : `
+              <button onclick="promptNewSession('${series.id}')" title="Start a new session and carry over ${openInSeries} open actions" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90 transition-opacity flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                New Session${openInSeries > 0 ? ` (↻ ${openInSeries})` : ''}
+              </button>
+            `}
             ${session ? `
               <button onclick="openRecapModal('${session.id}')" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-xs font-medium transition-colors flex items-center gap-1.5">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
@@ -2642,6 +2768,17 @@
                     <svg class="w-3.5 h-3.5 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                     Edit Series…
                   </button>
+                  ${isArchived ? `
+                    <button type="button" onclick="closeSeriesMenu(); unarchiveSeries('${series.id}');" class="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-[var(--secondary)] text-[var(--foreground)] transition-colors">
+                      <svg class="w-3.5 h-3.5 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 11 12 6 7 11"/><line x1="12" y1="6" x2="12" y2="18"/><path d="M3 19h18"/></svg>
+                      Restore Series
+                    </button>
+                  ` : `
+                    <button type="button" onclick="closeSeriesMenu(); archiveSeries('${series.id}');" class="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-[var(--secondary)] text-[var(--foreground)] transition-colors">
+                      <svg class="w-3.5 h-3.5 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+                      Archive Series
+                    </button>
+                  `}
                   <button type="button" onclick="closeSeriesMenu(); deleteSeries('${series.id}');" class="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-[var(--secondary)] text-[var(--error)] transition-colors">
                     <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                     Delete Series
@@ -2651,6 +2788,18 @@
             </div>
           </div>
         </div>
+
+        ${isArchived ? `
+          <div class="no-print flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[var(--secondary)]/60 border border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+            <span class="flex items-center gap-2">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+              <span>This series is archived — hidden from active counts, All Actions, and By Person views.</span>
+            </span>
+            <button type="button" onclick="unarchiveSeries('${series.id}')" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] font-medium transition-colors shrink-0">
+              Restore
+            </button>
+          </div>
+        ` : ''}
 
         ${session ? `
           <!-- Print-Only Minutes Header & Table -->
@@ -2733,9 +2882,37 @@
                 </button>
               `;
             }).join('')}
-            <form onsubmit="event.preventDefault(); const inp = this.querySelector('input'); addSessionAttendee('${session.id}', inp.value); inp.value='';" class="inline-flex items-center">
-              <input type="text" list="people-datalist" placeholder="+ Add attendee" class="w-28 focus:w-36 transition-all px-2.5 py-0.5 rounded-full border border-dashed border-[var(--border)] focus:border-[var(--primary)] focus:outline-none text-xs" />
-            </form>
+            ${ui.addingAttendeeForSessionId === session.id ? `
+              <form onsubmit="event.preventDefault(); commitNewInlineAttendee('${session.id}', this.newAttendee.value);" class="inline-flex items-center gap-1">
+                <input
+                  id="inline-new-attendee-${session.id}"
+                  name="newAttendee"
+                  type="text"
+                  placeholder="New attendee name…"
+                  onkeydown="if(event.key==='Escape'){ event.stopPropagation(); cancelNewInlineAttendee(); }"
+                  class="w-36 px-2 py-0.5 rounded-full border border-[var(--primary)] bg-[var(--card)] text-xs text-[var(--foreground)] focus:outline-none"
+                />
+                <button type="submit" class="px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-medium">Add</button>
+                <button type="button" onclick="cancelNewInlineAttendee()" class="px-1 py-0.5 rounded text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>
+              </form>
+            ` : (() => {
+              const availablePeople = getAllPeople().filter(p => !roster.includes(p));
+              return `
+                <label class="relative inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-dashed border-[var(--border)] hover:border-[var(--primary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] focus-within:ring-1 focus-within:ring-[var(--primary)] transition-colors cursor-pointer" title="Add attendee">
+                  <span>+ Add attendee</span>
+                  <svg class="w-3 h-3 opacity-60 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                  <select
+                    aria-label="Add attendee"
+                    onchange="handleAddAttendeeSelect('${session.id}', this.value)"
+                    class="select-chip-input"
+                  >
+                    <option value="" selected>+ Add attendee</option>
+                    ${availablePeople.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('')}
+                    <option value="__add_new__">+ Add new person…</option>
+                  </select>
+                </label>
+              `;
+            })()}
           </div>
 
           <!-- Quick-Capture Command Bar -->
@@ -2872,6 +3049,7 @@
       const f = ui.globalFilters;
       const q = f.search.trim().toLowerCase();
       return state.actions.filter(a => {
+        if (f.seriesId === 'all' && !f.includeArchived && isActionArchived(a)) return false;
         if (f.status === 'active' && a.status === 'done') return false;
         if (f.status !== 'all' && f.status !== 'active' && a.status !== f.status) return false;
         if (f.seriesId !== 'all' && a.seriesId !== f.seriesId) return false;
@@ -2900,7 +3078,10 @@
     function renderAllActionsView() {
       document.getElementById('mobile-header-title').textContent = 'All Actions';
       const f = ui.globalFilters;
-      const openActions = state.actions.filter(a => a.status !== 'done');
+      const activeSeries = getActiveSeriesList();
+      const archivedSeries = getArchivedSeriesList();
+      const scopeActions = f.includeArchived ? state.actions : state.actions.filter(a => !isActionArchived(a));
+      const openActions = scopeActions.filter(a => a.status !== 'done');
       const overdueCount = openActions.filter(isOverdue).length;
       const blockedCount = openActions.filter(a => a.status === 'blocked' || Boolean(a.blocker)).length;
       const carriedCount = openActions.filter(a => getCarryOverCount(a) > 0).length;
@@ -2951,9 +3132,20 @@
             class="flex-1 min-w-[180px] text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]"
           />
           <select onchange="ui.globalFilters.seriesId = this.value; render();" class="text-xs px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
-            <option value="all">All Series</option>
-            ${state.series.map(s => `<option value="${s.id}" ${f.seriesId === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+            <option value="all">${f.includeArchived ? 'All Series (incl. Archived)' : 'All Active Series'}</option>
+            ${activeSeries.map(s => `<option value="${s.id}" ${f.seriesId === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+            ${archivedSeries.length ? `
+              <optgroup label="Archived">
+                ${archivedSeries.map(s => `<option value="${s.id}" ${f.seriesId === s.id ? 'selected' : ''}>${escapeHtml(s.name)} (Archived)</option>`).join('')}
+              </optgroup>
+            ` : ''}
           </select>
+          ${archivedSeries.length && f.seriesId === 'all' ? `
+            <label class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer select-none">
+              <input type="checkbox" ${f.includeArchived ? 'checked' : ''} onchange="ui.globalFilters.includeArchived = this.checked; render();" class="accent-[var(--primary)]" />
+              <span>Show archived</span>
+            </label>
+          ` : ''}
           <select onchange="ui.globalFilters.owner = this.value; render();" class="text-xs px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
             <option value="all">All Owners</option>
             <option value="Unassigned" ${f.owner === 'Unassigned' ? 'selected' : ''}>Unassigned</option>
@@ -3011,10 +3203,11 @@
       }
 
       const sel = ui.selectedPerson;
-      const assigned = state.actions.filter(a => a.owner === sel);
+      const activeActions = state.actions.filter(a => !isActionArchived(a));
+      const assigned = activeActions.filter(a => a.owner === sel);
       const assignedOpen = assigned.filter(a => a.status !== 'done');
       const assignedDone = assigned.filter(a => a.status === 'done');
-      const raised = state.actions.filter(a => a.raisedBy === sel && a.owner !== sel);
+      const raised = activeActions.filter(a => a.raisedBy === sel && a.owner !== sel);
 
       return `
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
@@ -3035,8 +3228,8 @@
         <!-- Person Selector Pills -->
         <div class="flex flex-wrap gap-2">
           ${people.map(p => {
-            const openCnt = state.actions.filter(a => a.owner === p && a.status !== 'done').length;
-            const overdueCnt = state.actions.filter(a => a.owner === p && isOverdue(a)).length;
+            const openCnt = activeActions.filter(a => a.owner === p && a.status !== 'done').length;
+            const overdueCnt = activeActions.filter(a => a.owner === p && isOverdue(a)).length;
             const active = p === sel;
             return `
               <button onclick="ui.selectedPerson='${escapeHtml(p).replace(/'/g, "\\'")}'; render();" class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors flex items-center gap-2 ${
