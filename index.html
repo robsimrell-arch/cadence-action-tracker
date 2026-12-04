@@ -1964,6 +1964,37 @@
       return getSessionActions(sessionId).filter(a => includeDone || a.status !== 'done');
     }
 
+    function getPreviousBlockers(action) {
+      const current = String(action.blocker || '').trim();
+      const history = Array.isArray(action.history) ? action.history.filter(e => e.field === 'blocker') : [];
+      if (!history.length) return [];
+
+      // Reconstruct dated blocker entries oldest-first, then reverse and exclude current
+      const timeline = [];
+      history.forEach((entry, idx) => {
+        const from = String(entry.from || '').trim();
+        const to = String(entry.to || '').trim();
+        if (idx === 0 && from) {
+          timeline.push({ text: from, at: action.createdAt || entry.at });
+        }
+        if (to) {
+          timeline.push({ text: to, at: entry.at });
+        }
+      });
+
+      const seen = new Set(current ? [current.toLowerCase()] : []);
+      const previous = [];
+      for (let i = timeline.length - 1; i >= 0; i--) {
+        const item = timeline[i];
+        const key = item.text.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          previous.push(item);
+        }
+      }
+      return previous;
+    }
+
     function buildEmailRecapHtml(sessionId, groupBy = 'status', includeDone = true) {
       const ses = getSession(sessionId);
       if (!ses) return '';
@@ -1987,7 +2018,8 @@
         const stStyle = statusBadgeStyles[a.status] || statusBadgeStyles.open;
         const overdue = isOverdue(a);
         const carry = getCarryOverCount(a, sessionId);
-        const latestNote = getLatestActionNote(a);
+        const allNotesNewestFirst = [...getActionNoteHistory(a)].reverse();
+        const previousBlockers = getPreviousBlockers(a);
         const isDone = a.status === 'done';
 
         const titleHtml = `
@@ -2009,11 +2041,20 @@
 
         const notesParts = [];
         if (a.blocker && a.blocker.trim()) {
-          notesParts.push(`<div style="color:#b91c1c;font-weight:600;margin-bottom:${latestNote ? '4px' : '0'};">Blocked by: ${escapeHtml(a.blocker)}</div>`);
+          notesParts.push(`<div style="color:#b91c1c;font-weight:700;font-size:12px;line-height:1.4;margin-bottom:${(allNotesNewestFirst.length || previousBlockers.length) ? '5px' : '0'};">Blocked by: ${escapeHtml(a.blocker)}</div>`);
         }
-        if (latestNote) {
-          notesParts.push(`<div style="color:#334155;"><span style="color:#64748b;font-weight:600;">${escapeHtml(formatHistoryDate(latestNote.at))}:</span> ${escapeHtml(latestNote.text)}</div>`);
-        }
+        allNotesNewestFirst.forEach((n, idx) => {
+          const dateLabel = escapeHtml(formatHistoryDate(n.at));
+          if (idx === 0) {
+            notesParts.push(`<div style="color:#0f172a;font-size:12px;font-weight:700;line-height:1.45;">${dateLabel}: ${escapeHtml(n.text)}</div>`);
+          } else {
+            notesParts.push(`<div style="color:#64748b;font-size:10.5px;font-weight:400;line-height:1.35;margin-top:3px;">${dateLabel}: ${escapeHtml(n.text)}</div>`);
+          }
+        });
+        previousBlockers.forEach(pb => {
+          const dateLabel = escapeHtml(formatHistoryDate(pb.at));
+          notesParts.push(`<div style="color:#94a3b8;font-size:10.5px;font-weight:400;line-height:1.35;margin-top:3px;">${dateLabel} &middot; Previous blocker: ${escapeHtml(pb.text)}</div>`);
+        });
         const detailCellHtml = notesParts.length ? notesParts.join('') : '<span style="color:#94a3b8;">&mdash;</span>';
 
         return `
@@ -2097,7 +2138,7 @@
                   <th style="border:1px solid #e2e8f0;padding:7px 10px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;color:#475569;">Owner</th>
                   <th style="border:1px solid #e2e8f0;padding:7px 10px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;color:#475569;">Due</th>
                   <th style="border:1px solid #e2e8f0;padding:7px 10px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;color:#475569;">Status</th>
-                  <th style="border:1px solid #e2e8f0;padding:7px 10px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;color:#475569;">Blocker / Latest Note</th>
+                  <th style="border:1px solid #e2e8f0;padding:7px 10px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;color:#475569;">Blockers &amp; Notes</th>
                 </tr>
               </thead>
               <tbody>
@@ -2223,9 +2264,19 @@
       if (a.blocker) {
         line += `\n  - Blocked by: ${a.blocker}`;
       }
-      const latestNote = getLatestActionNote(a);
-      if (latestNote) {
-        line += `\n  - Note (${formatHistoryDate(latestNote.at)}): ${latestNote.text.replace(/\s+/g, ' ').trim()}`;
+      if (format === 'email') {
+        const allNotes = [...getActionNoteHistory(a)].reverse();
+        allNotes.forEach(n => {
+          line += `\n  - ${formatHistoryDate(n.at)}: ${n.text.replace(/\s+/g, ' ').trim()}`;
+        });
+        getPreviousBlockers(a).forEach(pb => {
+          line += `\n  - ${formatHistoryDate(pb.at)} (Previous blocker): ${pb.text}`;
+        });
+      } else {
+        const latestNote = getLatestActionNote(a);
+        if (latestNote) {
+          line += `\n  - Note (${formatHistoryDate(latestNote.at)}): ${latestNote.text.replace(/\s+/g, ' ').trim()}`;
+        }
       }
       return line;
     }
