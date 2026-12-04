@@ -253,7 +253,21 @@
       </div>
 
       <!-- Navigation -->
-      <nav class="flex-1 overflow-y-auto p-3 space-y-5">
+      <nav class="flex-1 overflow-y-auto p-3 space-y-4">
+        <!-- Global Search Trigger -->
+        <button
+          type="button"
+          onclick="openSearchModal()"
+          title="Search across all actions, notes, and decisions (Ctrl+K)"
+          class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]/60 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
+        >
+          <span class="inline-flex items-center gap-2 truncate">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span>Search…</span>
+          </span>
+          <kbd class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[10px] font-mono shrink-0">Ctrl K</kbd>
+        </button>
+
         <!-- Global Views -->
         <div class="space-y-1">
           <div class="px-2 pb-1 text-xs font-medium uppercase tracking-wider text-[var(--muted-foreground)]">Overview</div>
@@ -336,7 +350,7 @@
   <!-- Generic Modal Container -->
   <div id="modal-wrap" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4">
     <div onclick="closeModal()" class="absolute inset-0 bg-black/45"></div>
-    <div id="modal-box" class="relative z-10 w-full max-w-xl bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+    <div id="modal-box" class="relative z-10 w-full max-w-2xl bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
       <!-- Populated dynamically -->
     </div>
   </div>
@@ -410,6 +424,33 @@
       return y === nowYear ? `${months[m - 1]} ${d}` : `${months[m - 1]} ${d}, ${y}`;
     }
 
+    function currentTimeHHMM() {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function extractTimeFromISO(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function formatTime12h(hhmm) {
+      if (!hhmm || !/^\d{1,2}:\d{2}$/.test(hhmm)) return '';
+      const [hRaw, mRaw] = hhmm.split(':').map(Number);
+      const period = hRaw >= 12 ? 'PM' : 'AM';
+      const h12 = hRaw % 12 || 12;
+      return `${h12}:${String(mRaw).padStart(2, '0')} ${period}`;
+    }
+
+    function formatSessionDateTime(session) {
+      if (!session) return '';
+      const dateStr = formatShortDate(session.date);
+      const timeStr = formatTime12h(session.time);
+      return timeStr ? `${dateStr} · ${timeStr}` : dateStr;
+    }
+
     function isOverdue(action) {
       if (!action.dueDate || action.status === 'done') return false;
       return action.dueDate < todayISO();
@@ -452,6 +493,7 @@
             id: 'ser_eng',
             name: 'Weekly Product & Eng Sync',
             cadence: 'Weekly',
+            defaultTime: '10:00',
             defaultAttendees: ['Alex Rivera', 'Maya Lin', 'Jordan Patel', 'Samira Okafor'],
             color: '#2563eb'
           },
@@ -459,6 +501,7 @@
             id: 'ser_launch',
             name: 'Q4 Launch Readiness',
             cadence: 'Biweekly',
+            defaultTime: '14:00',
             defaultAttendees: ['Maya Lin', 'Devon Brooks', 'Alex Rivera'],
             color: '#059669'
           },
@@ -466,6 +509,7 @@
             id: 'ser_adhoc',
             name: 'Ad-hoc Meetings',
             cadence: 'Ad-hoc',
+            defaultTime: '',
             defaultAttendees: ['Alex Rivera'],
             color: '#0891b2'
           }
@@ -475,6 +519,7 @@
             id: 'ses_eng_1',
             seriesId: 'ser_eng',
             date: prev2,
+            time: '10:00',
             title: `${formatShortDate(prev2)} Sync`,
             attendees: ['Alex Rivera', 'Maya Lin', 'Jordan Patel', 'Samira Okafor'],
             notes: 'Kicked off v2.1 API migration milestones. Agreed to keep legacy endpoints active for 30 days after GA.',
@@ -487,6 +532,7 @@
             id: 'ses_eng_2',
             seriesId: 'ser_eng',
             date: prev1,
+            time: '10:00',
             title: `${formatShortDate(prev1)} Sync`,
             attendees: ['Alex Rivera', 'Maya Lin', 'Jordan Patel', 'Samira Okafor'],
             notes: 'Reviewed staging latency numbers — p95 dropped from 420ms to 190ms. Finance still needs to share cloud cost breakdown.',
@@ -499,6 +545,7 @@
             id: 'ses_eng_3',
             seriesId: 'ser_eng',
             date: t,
+            time: '10:00',
             title: `${formatShortDate(t)} Sync`,
             attendees: ['Alex Rivera', 'Maya Lin', 'Jordan Patel', 'Samira Okafor'],
             notes: 'Focus today: unblock billing export, finalize customer migration email, and confirm on-call rotation for rollout week.',
@@ -511,6 +558,7 @@
             id: 'ses_launch_1',
             seriesId: 'ser_launch',
             date: prev1,
+            time: '14:00',
             title: `${formatShortDate(prev1)} Readiness`,
             attendees: ['Maya Lin', 'Devon Brooks', 'Alex Rivera'],
             notes: 'Walked through marketing site copy and docs checklist. Legal review needed on updated SLA terms.',
@@ -660,9 +708,11 @@
       activeSessionId: null,
       selectedPerson: null,
       sessionFilter: 'all', // 'all' | 'open' | 'blocked' | 'carried' | 'done'
+      sessionSearch: '',
       sessionNotesExpanded: false,
       seriesMenuOpen: false,
       archivedSeriesExpanded: false,
+      globalSearchQuery: '',
       globalFilters: {
         search: '',
         seriesId: 'all',
@@ -680,8 +730,9 @@
       addingRaisedByForActionId: null,
       addingAttendeeForSessionId: null,
       editingBlockerForActionId: null,
-      recapFormat: 'markdown',
+      recapFormat: 'email',
       recapGroupBy: 'status',
+      recapIncludeDone: true,
       quickCaptureDraft: ''
     };
 
@@ -708,6 +759,13 @@
     }
 
     function normalizeState(data) {
+      if (data && Array.isArray(data.sessions)) {
+        data.sessions.forEach(ses => {
+          if (ses && ses.time === undefined) {
+            ses.time = extractTimeFromISO(ses.createdAt);
+          }
+        });
+      }
       if (data && Array.isArray(data.actions)) {
         data.actions.forEach(normalizeActionNotes);
       }
@@ -854,7 +912,7 @@
     function getSeriesSessions(seriesId) {
       return state.sessions
         .filter(s => s.seriesId === seriesId)
-        .sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
+        .sort((a, b) => (`${b.date}T${b.time || '00:00'}${b.createdAt || ''}`).localeCompare(`${a.date}T${a.time || '00:00'}${a.createdAt || ''}`));
     }
 
     function getLatestSessionId(seriesId) {
@@ -1175,7 +1233,7 @@
     // =========================================================================
     // MUTATIONS
     // =========================================================================
-    function createSeries(name, cadence, cadenceDays, attendeesStr) {
+    function createSeries(name, cadence, cadenceDays, attendeesStr, defaultTime = '') {
       pushUndoSnapshot(`Create "${name.trim()}"`);
       const attendees = attendeesStr
         .split(',')
@@ -1185,6 +1243,7 @@
       const serId = uid('ser');
       const sesId = uid('ses');
       const today = todayISO();
+      const sessionTime = (defaultTime || '').trim() || currentTimeHHMM();
       const normalizedDays = (cadence === 'Multiple / Week' || cadence === 'Weekly')
         ? sortWeekdays(cadenceDays)
         : [];
@@ -1194,6 +1253,7 @@
         name: name.trim(),
         cadence,
         cadenceDays: normalizedDays,
+        defaultTime: (defaultTime || '').trim(),
         defaultAttendees: attendees,
         color
       });
@@ -1201,6 +1261,7 @@
         id: sesId,
         seriesId: serId,
         date: today,
+        time: sessionTime,
         title: `${formatShortDate(today)} Session`,
         attendees: [...attendees],
         notes: '',
@@ -1213,12 +1274,13 @@
       ui.activeSeriesId = serId;
       ui.activeSessionId = sesId;
       ui.sessionFilter = 'all';
+      ui.sessionSearch = '';
       closeModal();
       render();
       showToast(`Created "${name.trim()}" with today's session`);
     }
 
-    function updateSeries(seriesId, name, cadence, cadenceDays, attendeesStr) {
+    function updateSeries(seriesId, name, cadence, cadenceDays, attendeesStr, defaultTime = '') {
       const ser = getSeries(seriesId);
       if (!ser) return;
       pushUndoSnapshot(`Update "${ser.name}"`);
@@ -1227,6 +1289,7 @@
       ser.cadenceDays = (cadence === 'Multiple / Week' || cadence === 'Weekly')
         ? sortWeekdays(cadenceDays)
         : [];
+      ser.defaultTime = (defaultTime || '').trim();
       ser.defaultAttendees = attendeesStr
         .split(',')
         .map(s => s.trim())
@@ -1246,12 +1309,14 @@
         ? [...series.defaultAttendees]
         : (latest ? [...latest.attendees] : []);
       const sessionDate = getNextScheduledDateISO(series, latest ? latest.date : null);
+      const sessionTime = (series.defaultTime || '').trim() || currentTimeHHMM();
       const sesId = uid('ses');
 
       state.sessions.push({
         id: sesId,
         seriesId,
         date: sessionDate,
+        time: sessionTime,
         title: `${formatShortDate(sessionDate)} Session`,
         attendees,
         notes: '',
@@ -1274,10 +1339,12 @@
       ui.activeSeriesId = seriesId;
       ui.activeSessionId = sesId;
       ui.sessionFilter = 'all';
+      ui.sessionSearch = '';
       render();
+      const dtLabel = formatSessionDateTime({ date: sessionDate, time: sessionTime });
       showToast(carried > 0
-        ? `Session for ${formatShortDate(sessionDate)} started — carried over ${carried} open action${carried === 1 ? '' : 's'}`
-        : `Session for ${formatShortDate(sessionDate)} started`);
+        ? `Session for ${dtLabel} started — carried over ${carried} open action${carried === 1 ? '' : 's'}`
+        : `Session for ${dtLabel} started`);
     }
 
     function addActionFromQuickCapture(seriesId, sessionId, rawText) {
@@ -1587,7 +1654,11 @@
       if ('notes' in patch) {
         if (ses.notes === patch.notes) return;
         pushUndoSnapshot('Edit meeting notes', { groupKey: `session_notes_${sessionId}` });
+      } else if ('time' in patch) {
+        if (ses.time === patch.time) return;
+        pushUndoSnapshot('Change session time');
       } else {
+        if (ses.date === patch.date) return;
         pushUndoSnapshot('Change session date');
       }
       Object.assign(ses, patch);
@@ -1780,6 +1851,7 @@
             id: sesId,
             seriesId: serId,
             date: today,
+            time: currentTimeHHMM(),
             title: `${formatShortDate(today)} Session`,
             attendees: [...starterAttendees],
             notes: '',
@@ -1808,10 +1880,12 @@
     // =========================================================================
     function setView(view, id = null) {
       ui.view = view;
+      ui.seriesMenuOpen = false;
       if (view === 'series' && id) {
         ui.activeSeriesId = id;
         ui.activeSessionId = getLatestSessionId(id);
         ui.sessionFilter = 'all';
+        ui.sessionSearch = '';
       }
       if (view === 'people' && id) {
         ui.selectedPerson = id;
@@ -1822,6 +1896,8 @@
 
     function selectSession(sessionId) {
       ui.activeSessionId = sessionId;
+      ui.sessionSearch = '';
+      ui.seriesMenuOpen = false;
       render();
     }
 
@@ -1875,29 +1951,226 @@
     }
 
     // =========================================================================
-    // RECAP GENERATOR (Markdown / Slack / Email)
+    // RECAP GENERATOR (Rich HTML Email / Markdown / Slack)
     // =========================================================================
-    function buildMeetingRecap(sessionId, format = 'markdown', groupBy = 'status') {
+    function buildEmailRecapSubject(sessionId) {
+      const ses = getSession(sessionId);
+      if (!ses) return 'Meeting Recap';
+      const ser = getSeries(ses.seriesId);
+      return `Meeting Recap: ${ser ? ser.name : 'Meeting'} — ${formatSessionDateTime(ses)}`;
+    }
+
+    function getRecapActions(sessionId, includeDone = true) {
+      return getSessionActions(sessionId).filter(a => includeDone || a.status !== 'done');
+    }
+
+    function buildEmailRecapHtml(sessionId, groupBy = 'status', includeDone = true) {
       const ses = getSession(sessionId);
       if (!ses) return '';
       const ser = getSeries(ses.seriesId);
-      const actions = getSessionActions(sessionId);
-      const title = `${ser ? ser.name : 'Meeting'} — ${formatShortDate(ses.date)}`;
+      const actions = getRecapActions(sessionId, includeDone);
+      const seriesName = ser ? ser.name : 'Meeting';
+      const accent = (ser && ser.color) ? ser.color : '#2563eb';
+      const dateTimeStr = formatSessionDateTime(ses);
       const attendees = ses.attendees.length ? ses.attendees.join(', ') : 'None listed';
       const decisions = ses.decisions || [];
 
-      const b = (t) => format === 'markdown' ? `**${t}**` : format === 'slack' ? `*${t}*` : t.toUpperCase();
-      const h1 = (t) => format === 'markdown' ? `# ${t}` : format === 'slack' ? `*${t}*` : `${t}\n${'='.repeat(t.length)}`;
-      const h2 = (t) => format === 'markdown' ? `## ${t}` : format === 'slack' ? `*${t}*` : `${t}\n${'-'.repeat(t.length)}`;
+      const statusBadgeStyles = {
+        open: 'background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;',
+        in_progress: 'background:#fffbeb;color:#b45309;border:1px solid #fde68a;',
+        blocked: 'background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;',
+        done: 'background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;'
+      };
+
+      const renderRow = (a) => {
+        const st = STATUS_META[a.status] || STATUS_META.open;
+        const stStyle = statusBadgeStyles[a.status] || statusBadgeStyles.open;
+        const overdue = isOverdue(a);
+        const carry = getCarryOverCount(a, sessionId);
+        const latestNote = getLatestActionNote(a);
+        const isDone = a.status === 'done';
+
+        const titleHtml = `
+          <div style="font-weight:600;color:${isDone ? '#64748b;text-decoration:line-through' : '#0f172a'};">${escapeHtml(a.title)}</div>
+          ${(a.priority === 'high' || carry > 0 || a.raisedBy) ? `
+            <div style="font-size:11px;color:#64748b;margin-top:2px;">
+              ${[
+                a.priority === 'high' ? '<span style="color:#dc2626;font-weight:600;">High priority</span>' : '',
+                carry > 0 ? `Carried &times;${carry}` : '',
+                a.raisedBy ? `Raised by ${escapeHtml(a.raisedBy)}` : ''
+              ].filter(Boolean).join(' &middot; ')}
+            </div>
+          ` : ''}
+        `;
+
+        const dueHtml = a.dueDate
+          ? `<span style="white-space:nowrap;${overdue ? 'color:#dc2626;font-weight:600;' : 'color:#334155;'}">${escapeHtml(formatShortDate(a.dueDate))}${overdue ? '<br><span style="font-size:11px;">Overdue</span>' : ''}</span>`
+          : '<span style="color:#94a3b8;">&mdash;</span>';
+
+        const notesParts = [];
+        if (a.blocker && a.blocker.trim()) {
+          notesParts.push(`<div style="color:#b91c1c;font-weight:600;margin-bottom:${latestNote ? '4px' : '0'};">Blocked by: ${escapeHtml(a.blocker)}</div>`);
+        }
+        if (latestNote) {
+          notesParts.push(`<div style="color:#334155;"><span style="color:#64748b;font-weight:600;">${escapeHtml(formatHistoryDate(latestNote.at))}:</span> ${escapeHtml(latestNote.text)}</div>`);
+        }
+        const detailCellHtml = notesParts.length ? notesParts.join('') : '<span style="color:#94a3b8;">&mdash;</span>';
+
+        return `
+          <tr>
+            <td style="border:1px solid #e2e8f0;padding:8px 10px;vertical-align:top;">${titleHtml}</td>
+            <td style="border:1px solid #e2e8f0;padding:8px 10px;vertical-align:top;white-space:nowrap;color:#0f172a;">${escapeHtml(a.owner || 'Unassigned')}</td>
+            <td style="border:1px solid #e2e8f0;padding:8px 10px;vertical-align:top;">${dueHtml}</td>
+            <td style="border:1px solid #e2e8f0;padding:8px 10px;vertical-align:top;white-space:nowrap;">
+              <span style="display:inline-block;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:600;${stStyle}">${escapeHtml(st.label)}</span>
+            </td>
+            <td style="border:1px solid #e2e8f0;padding:8px 10px;vertical-align:top;">${detailCellHtml}</td>
+          </tr>
+        `;
+      };
+
+      const bodyRows = [];
+      if (!actions.length) {
+        bodyRows.push(`
+          <tr>
+            <td colspan="5" style="border:1px solid #e2e8f0;padding:12px 10px;color:#64748b;text-align:center;">No action items to include.</td>
+          </tr>
+        `);
+      } else if (groupBy === 'owner') {
+        const groups = {};
+        actions.forEach(a => {
+          const k = a.owner || 'Unassigned';
+          (groups[k] = groups[k] || []).push(a);
+        });
+        Object.keys(groups).sort().forEach(owner => {
+          bodyRows.push(`
+            <tr style="background:#f8fafc;">
+              <td colspan="5" style="border:1px solid #e2e8f0;padding:6px 10px;font-size:12px;font-weight:700;color:#334155;">${escapeHtml(owner)} (${groups[owner].length})</td>
+            </tr>
+          `);
+          groups[owner].forEach(a => bodyRows.push(renderRow(a)));
+        });
+      } else {
+        const order = ['blocked', 'in_progress', 'open', 'done'];
+        order.forEach(st => {
+          const list = actions.filter(a => a.status === st);
+          if (!list.length) return;
+          bodyRows.push(`
+            <tr style="background:#f8fafc;">
+              <td colspan="5" style="border:1px solid #e2e8f0;padding:6px 10px;font-size:12px;font-weight:700;color:#334155;">${escapeHtml(STATUS_META[st].label)} (${list.length})</td>
+            </tr>
+          `);
+          list.forEach(a => bodyRows.push(renderRow(a)));
+        });
+      }
+
+      return `
+        <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;font-size:13px;line-height:1.5;">
+          <div style="border-bottom:2px solid ${escapeHtml(accent)};padding-bottom:10px;margin-bottom:16px;">
+            <h1 style="margin:0 0 4px 0;font-size:18px;font-weight:700;color:#0f172a;">${escapeHtml(seriesName)}</h1>
+            <div style="font-size:12px;color:#475569;"><strong>Date &amp; Time:</strong> ${escapeHtml(dateTimeStr)}</div>
+            <div style="font-size:12px;color:#475569;margin-top:2px;"><strong>Attendees:</strong> ${escapeHtml(attendees)}</div>
+          </div>
+
+          ${decisions.length ? `
+            <div style="margin-bottom:16px;">
+              <h2 style="margin:0 0 6px 0;font-size:14px;font-weight:700;color:#0f172a;">Key Decisions</h2>
+              <ul style="margin:0;padding-left:18px;list-style-type:disc;color:#1e293b;">
+                ${decisions.map(d => `<li style="margin-bottom:3px;">${escapeHtml(d.text)}</li>`).join('')}
+              </ul>
+            </div>
+          ` : ''}
+
+          ${ses.notes && ses.notes.trim() ? `
+            <div style="margin-bottom:16px;">
+              <h2 style="margin:0 0 6px 0;font-size:14px;font-weight:700;color:#0f172a;">Meeting Notes</h2>
+              <div style="background:#f8fafc;border-left:3px solid #cbd5e1;padding:8px 12px;white-space:pre-wrap;color:#1e293b;">${escapeHtml(ses.notes.trim())}</div>
+            </div>
+          ` : ''}
+
+          <div>
+            <h2 style="margin:0 0 8px 0;font-size:14px;font-weight:700;color:#0f172a;">Action Items (${actions.length})</h2>
+            <table style="width:100%;border-collapse:collapse;font-size:12px;">
+              <thead>
+                <tr style="background:#f1f5f9;">
+                  <th style="border:1px solid #e2e8f0;padding:7px 10px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;color:#475569;">Action</th>
+                  <th style="border:1px solid #e2e8f0;padding:7px 10px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;color:#475569;">Owner</th>
+                  <th style="border:1px solid #e2e8f0;padding:7px 10px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;color:#475569;">Due</th>
+                  <th style="border:1px solid #e2e8f0;padding:7px 10px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;color:#475569;">Status</th>
+                  <th style="border:1px solid #e2e8f0;padding:7px 10px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;color:#475569;">Blocker / Latest Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${bodyRows.join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    async function copyRichEmail(html, plainText, successMsg = 'Formatted email copied to clipboard!') {
+      try {
+        if (navigator.clipboard && window.ClipboardItem && navigator.clipboard.write) {
+          const item = new ClipboardItem({
+            'text/html': new Blob([html], { type: 'text/html' }),
+            'text/plain': new Blob([plainText], { type: 'text/plain' })
+          });
+          await navigator.clipboard.write([item]);
+          showToast(successMsg);
+          return;
+        }
+      } catch (e) {}
+
+      // Fallback: copy rendered HTML selection via contenteditable node
+      try {
+        const container = document.createElement('div');
+        container.innerHTML = html;
+        container.style.position = 'fixed';
+        container.style.left = '-9999px';
+        container.style.top = '0';
+        container.style.background = '#ffffff';
+        document.body.appendChild(container);
+        const range = document.createRange();
+        range.selectNodeContents(container);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        const ok = document.execCommand('copy');
+        sel.removeAllRanges();
+        container.remove();
+        if (ok) {
+          showToast(successMsg);
+          return;
+        }
+      } catch (e) {}
+
+      copyText(plainText, 'Plain-text recap copied to clipboard');
+    }
+
+    function buildMeetingRecap(sessionId, format = 'email', groupBy = 'status', includeDone = true) {
+      const ses = getSession(sessionId);
+      if (!ses) return '';
+      const ser = getSeries(ses.seriesId);
+      const actions = getRecapActions(sessionId, includeDone);
+      const dateTimeStr = formatSessionDateTime(ses);
+      const title = `${ser ? ser.name : 'Meeting'} — ${dateTimeStr}`;
+      const attendees = ses.attendees.length ? ses.attendees.join(', ') : 'None listed';
+      const decisions = ses.decisions || [];
+
+      const b = (t) => format === 'markdown' ? `**${t}**` : format === 'slack' ? `*${t}*` : t;
+      const h1 = (t) => format === 'markdown' ? `# ${t}` : format === 'slack' ? `*${t}*` : t;
+      const h2 = (t) => format === 'markdown' ? `## ${t}` : format === 'slack' ? `*${t}*` : `${t}:`;
 
       const lines = [];
       lines.push(h1(title));
+      lines.push(`${b('Date & Time:')} ${dateTimeStr}`);
       lines.push(`${b('Attendees:')} ${attendees}`);
       lines.push('');
 
       if (decisions.length) {
         lines.push(h2('Key Decisions'));
-        decisions.forEach(d => lines.push(`- ${d.text}`));
+        decisions.forEach(d => lines.push(`• ${d.text}`));
         lines.push('');
       }
 
@@ -1909,7 +2182,7 @@
 
       lines.push(h2(`Action Items (${actions.length})`));
       if (!actions.length) {
-        lines.push('- No action items recorded.');
+        lines.push('• No action items recorded.');
       } else if (groupBy === 'owner') {
         const groups = {};
         actions.forEach(a => {
@@ -1918,7 +2191,7 @@
         });
         Object.keys(groups).sort().forEach(owner => {
           lines.push('');
-          lines.push(b(owner));
+          lines.push(b(`${owner} (${groups[owner].length})`));
           groups[owner].forEach(a => lines.push(formatRecapActionLine(a, sessionId, format, true)));
         });
       } else {
@@ -1939,16 +2212,20 @@
       const check = a.status === 'done' ? '[x]' : '[ ]';
       const meta = [];
       if (!omitOwner) meta.push(`Owner: ${a.owner || 'Unassigned'}`);
-      if (a.dueDate) meta.push(`Due: ${formatShortDate(a.dueDate)}`);
+      if (a.dueDate) meta.push(`Due: ${formatShortDate(a.dueDate)}${isOverdue(a) ? ' [Overdue]' : ''}`);
       if (a.priority === 'high') meta.push('High priority');
       const carry = getCarryOverCount(a, sessionId);
       if (carry > 0) meta.push(`Carried x${carry}`);
       if (a.raisedBy) meta.push(`Raised by: ${a.raisedBy}`);
       let line = format === 'markdown'
         ? `- ${check} ${a.title} (${meta.join(' · ')})`
-        : `• ${a.status === 'done' ? '[Done] ' : ''}${a.title} (${meta.join(' | ')})`;
+        : `• ${a.status === 'done' ? '[Done] ' : ''}${a.title}${meta.length ? ` (${meta.join(' · ')})` : ''}`;
       if (a.blocker) {
-        line += `\n  - Blocker: ${a.blocker}`;
+        line += `\n  - Blocked by: ${a.blocker}`;
+      }
+      const latestNote = getLatestActionNote(a);
+      if (latestNote) {
+        line += `\n  - Note (${formatHistoryDate(latestNote.at)}): ${latestNote.text.replace(/\s+/g, ' ').trim()}`;
       }
       return line;
     }
@@ -2033,7 +2310,7 @@
 
       sessionsToExport.forEach((ses, idx) => {
         if (idx > 0) lines.push('\n---\n');
-        lines.push(`## Session — ${formatShortDate(ses.date)} (${ses.date})`);
+        lines.push(`## Session — ${formatSessionDateTime(ses)} (${ses.date})`);
         lines.push(`**Attendees:** ${ses.attendees.length ? ses.attendees.join(', ') : 'None listed'}`);
         lines.push('');
 
@@ -2147,6 +2424,9 @@
       }
 
       incomingSessions.forEach(ses => {
+        if (ses && ses.time === undefined) {
+          ses.time = extractTimeFromISO(ses.createdAt);
+        }
         const idx = state.sessions.findIndex(s => s.id === ses.id);
         if (idx >= 0) state.sessions[idx] = ses;
         else state.sessions.push(ses);
@@ -2400,7 +2680,7 @@
       const showInlineBlockerInput = ui.editingBlockerForActionId === action.id || (action.status === 'blocked' && !hasBlocker);
 
       return `
-        <div class="group row-hover action-row-divider px-4 py-3.5 transition-colors ${isExpanded ? 'bg-[var(--secondary)]/15' : ''}">
+        <div data-action-id="${action.id}" class="group row-hover action-row-divider px-4 py-3.5 transition-colors ${isExpanded ? 'bg-[var(--secondary)]/15' : ''}">
           <div class="flex items-start gap-2.5">
             <!-- Main Summary Content -->
             <div class="flex-1 min-w-0 space-y-1.5">
@@ -2629,6 +2909,46 @@
     // =========================================================================
     // RENDERING: MEETING SERIES WORKSPACE VIEW
     // =========================================================================
+    function getFilteredSessionActions(sessionId) {
+      const allSessionActions = sessionId ? getSessionActions(sessionId) : [];
+      const q = (ui.sessionSearch || '').trim().toLowerCase();
+      return allSessionActions.filter(a => {
+        if (ui.sessionFilter === 'open' && a.status === 'done') return false;
+        if (ui.sessionFilter === 'blocked' && !(a.status === 'blocked' || Boolean(a.blocker))) return false;
+        if (ui.sessionFilter === 'carried' && getCarryOverCount(a, sessionId) === 0) return false;
+        if (ui.sessionFilter === 'done' && a.status !== 'done') return false;
+        if (q) {
+          const notesHay = getActionNoteHistory(a).map(n => n.text).join(' ');
+          const hay = `${a.title} ${a.owner} ${a.raisedBy} ${a.blocker} ${notesHay}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }).sort((a, b) => {
+        if ((a.status === 'done') !== (b.status === 'done')) return a.status === 'done' ? 1 : -1;
+        return (PRIORITY_META[b.priority]?.rank || 0) - (PRIORITY_META[a.priority]?.rank || 0);
+      });
+    }
+
+    function renderSessionActionsListHtml(sessionId) {
+      const allSessionActions = sessionId ? getSessionActions(sessionId) : [];
+      const filteredActions = getFilteredSessionActions(sessionId);
+      if (filteredActions.length) {
+        return `<div>${filteredActions.map(a => renderActionRow(a, { sessionId })).join('')}</div>`;
+      }
+      return `
+        <div class="py-10 text-center text-sm text-[var(--muted-foreground)]">
+          ${allSessionActions.length ? 'No actions match this filter.' : 'No actions captured in this session yet. Type above and press Enter.'}
+        </div>
+      `;
+    }
+
+    function updateSessionActionsList(sessionId) {
+      const el = document.getElementById('session-actions-list');
+      if (el) el.innerHTML = renderSessionActionsListHtml(sessionId);
+      const clearBtn = document.getElementById('session-search-clear');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !(ui.sessionSearch || '').length);
+    }
+
     function renderSeriesView() {
       const series = getSeries(ui.activeSeriesId);
       if (!series) {
@@ -2650,17 +2970,6 @@
 
       const openInSeries = state.actions.filter(a => a.seriesId === series.id && a.status !== 'done').length;
       const allSessionActions = session ? getSessionActions(session.id) : [];
-
-      const filteredActions = allSessionActions.filter(a => {
-        if (ui.sessionFilter === 'open') return a.status !== 'done';
-        if (ui.sessionFilter === 'blocked') return a.status === 'blocked' || Boolean(a.blocker);
-        if (ui.sessionFilter === 'carried') return getCarryOverCount(a, session.id) > 0;
-        if (ui.sessionFilter === 'done') return a.status === 'done';
-        return true;
-      }).sort((a, b) => {
-        if ((a.status === 'done') !== (b.status === 'done')) return a.status === 'done' ? 1 : -1;
-        return (PRIORITY_META[b.priority]?.rank || 0) - (PRIORITY_META[a.priority]?.rank || 0);
-      });
 
       const isArchived = Boolean(series.archived);
       const isLatestSession = session && sessions[0] && session.id === sessions[0].id;
@@ -2696,10 +3005,10 @@
               <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)]">
                 <label class="inline-flex items-center gap-1.5">
                   <span>Session:</span>
-                  <select onchange="selectSession(this.value)" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium text-xs cursor-pointer">
+                  <select onchange="selectSession(this.value)" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium text-xs cursor-pointer tabular-nums">
                     ${sessions.map((s, i) => `
                       <option value="${s.id}" ${s.id === session.id ? 'selected' : ''}>
-                        ${formatShortDate(s.date)}${i === 0 ? ' (Latest)' : ''}
+                        ${escapeHtml(formatSessionDateTime(s))}${i === 0 ? ' (Latest)' : ''}
                       </option>
                     `).join('')}
                   </select>
@@ -2744,14 +3053,27 @@
               ${ui.seriesMenuOpen ? `
                 <div onclick="event.stopPropagation()" class="expand-enter absolute right-0 mt-1.5 w-56 rounded-xl bg-[var(--card)] border border-[var(--border)] shadow-lg py-1.5 z-30 text-xs">
                   ${session ? `
-                    <div class="px-3 py-1.5 space-y-1">
-                      <label class="block text-[11px] font-medium text-[var(--muted-foreground)]">Session Date</label>
-                      <input
-                        type="date"
-                        value="${session.date}"
-                        onchange="updateSession('${session.id}', { date: this.value }, { rerender: true }); closeSeriesMenu();"
-                        class="w-full px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)]/50 text-xs tabular-nums focus:outline-none focus:border-[var(--primary)]"
-                      />
+                    <div class="px-3 py-1.5 space-y-2">
+                      <div class="space-y-1">
+                        <label class="block text-[11px] font-medium text-[var(--muted-foreground)]">Session Date</label>
+                        <input
+                          type="date"
+                          aria-label="Session date"
+                          value="${session.date}"
+                          onchange="updateSession('${session.id}', { date: this.value }, { rerender: true });"
+                          class="w-full px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)]/50 text-xs tabular-nums focus:outline-none focus:border-[var(--primary)]"
+                        />
+                      </div>
+                      <div class="space-y-1">
+                        <label class="block text-[11px] font-medium text-[var(--muted-foreground)]">Session Time</label>
+                        <input
+                          type="time"
+                          aria-label="Session time"
+                          value="${session.time || ''}"
+                          onchange="updateSession('${session.id}', { time: this.value }, { rerender: true });"
+                          class="w-full px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)]/50 text-xs tabular-nums focus:outline-none focus:border-[var(--primary)]"
+                        />
+                      </div>
                     </div>
                     <div class="my-1 border-t border-[var(--border)]"></div>
                     <button type="button" onclick="closeSeriesMenu(); openSaveSeriesModal('${series.id}', '${session.id}');" class="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-[var(--secondary)] text-[var(--foreground)] transition-colors">
@@ -2806,7 +3128,7 @@
           <div class="print-only space-y-4">
             <div style="border-bottom: 2px solid #111827; padding-bottom: 8px;">
               <h1 style="font-size: 20px; font-weight: 700; margin: 0;">${escapeHtml(series.name)} — Meeting Minutes</h1>
-              <div style="margin-top: 4px; color: #4b5563;">Date: ${formatShortDate(session.date)} · Cadence: ${escapeHtml(formatSeriesCadence(series))}</div>
+              <div style="margin-top: 4px; color: #4b5563;">Date: ${escapeHtml(formatSessionDateTime(session))} · Cadence: ${escapeHtml(formatSeriesCadence(series))}</div>
               <div style="margin-top: 2px; color: #4b5563;">Attendees: ${escapeHtml(session.attendees.join(', ') || 'None listed')}</div>
             </div>
             ${(session.decisions || []).length ? `
@@ -2958,18 +3280,32 @@
                   </button>
                 `).join('')}
               </div>
+              <div class="relative flex items-center w-full sm:w-48">
+                <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-2.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input
+                  id="session-search-input"
+                  type="text"
+                  aria-label="Filter actions in this session"
+                  value="${escapeHtml(ui.sessionSearch)}"
+                  oninput="ui.sessionSearch = this.value; updateSessionActionsList('${session.id}');"
+                  placeholder="Filter actions…"
+                  class="w-full text-xs pl-8 pr-6 py-1 rounded-md border border-[var(--border)] bg-[var(--background)]/40 focus:bg-[var(--card)] focus:outline-none focus:border-[var(--primary)] transition-colors"
+                />
+                <button
+                  id="session-search-clear"
+                  type="button"
+                  onclick="ui.sessionSearch=''; const inp=document.getElementById('session-search-input'); if(inp){inp.value=''; inp.focus();} updateSessionActionsList('${session.id}');"
+                  aria-label="Clear filter"
+                  class="${ui.sessionSearch ? '' : 'hidden'} absolute right-1.5 px-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                >×</button>
+              </div>
             </div>
 
-            ${filteredActions.length
-              ? `<div>${filteredActions.map(a => renderActionRow(a, { sessionId: session.id })).join('')}</div>`
-              : `<div class="py-10 text-center text-sm text-[var(--muted-foreground)]">
-                  ${allSessionActions.length ? 'No actions match this filter.' : 'No actions captured in this session yet. Type above and press Enter.'}
-                </div>`
-            }
+            <div id="session-actions-list">${renderSessionActionsListHtml(session.id)}</div>
           </section>
 
           <!-- Meeting Notes & Key Decisions Pad (collapsed by default) -->
-          <section class="no-print bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <section id="session-notes-card" class="no-print bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
             <button onclick="ui.sessionNotesExpanded = !ui.sessionNotesExpanded; render();" aria-expanded="${ui.sessionNotesExpanded}" class="w-full px-4 py-2.5 flex items-center justify-between text-left ${ui.sessionNotesExpanded ? 'border-b border-[var(--border)]' : ''} hover:bg-[var(--secondary)]/50 transition-colors">
               <span class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)] flex items-center gap-2">
                 <span>Notes &amp; Key Decisions</span>
@@ -3414,16 +3750,22 @@
             <label class="text-xs font-medium text-[var(--muted-foreground)]">Series Name</label>
             <input name="name" required autofocus value="${escapeHtml(existing ? existing.name : '')}" placeholder="e.g., Standup, Weekly Design Review, 1:1 with Sam" class="w-full text-sm px-3 py-2 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]" />
           </div>
-          <div class="space-y-1">
-            <label class="text-xs font-medium text-[var(--muted-foreground)]">Cadence</label>
-            <select name="cadence" onchange="onSeriesCadenceChange(this.value)" class="w-full text-sm px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)]">
-              <option value="Weekly" ${seriesModalState.cadence === 'Weekly' ? 'selected' : ''}>Weekly</option>
-              <option value="Multiple / Week" ${seriesModalState.cadence === 'Multiple / Week' ? 'selected' : ''}>Multiple times a week</option>
-              <option value="Biweekly" ${seriesModalState.cadence === 'Biweekly' ? 'selected' : ''}>Biweekly</option>
-              <option value="Daily" ${seriesModalState.cadence === 'Daily' ? 'selected' : ''}>Daily</option>
-              <option value="Monthly" ${seriesModalState.cadence === 'Monthly' ? 'selected' : ''}>Monthly</option>
-              <option value="Ad-hoc" ${seriesModalState.cadence === 'Ad-hoc' ? 'selected' : ''}>Ad-hoc</option>
-            </select>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label class="text-xs font-medium text-[var(--muted-foreground)]">Cadence</label>
+              <select name="cadence" onchange="onSeriesCadenceChange(this.value)" class="w-full text-sm px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+                <option value="Weekly" ${seriesModalState.cadence === 'Weekly' ? 'selected' : ''}>Weekly</option>
+                <option value="Multiple / Week" ${seriesModalState.cadence === 'Multiple / Week' ? 'selected' : ''}>Multiple times a week</option>
+                <option value="Biweekly" ${seriesModalState.cadence === 'Biweekly' ? 'selected' : ''}>Biweekly</option>
+                <option value="Daily" ${seriesModalState.cadence === 'Daily' ? 'selected' : ''}>Daily</option>
+                <option value="Monthly" ${seriesModalState.cadence === 'Monthly' ? 'selected' : ''}>Monthly</option>
+                <option value="Ad-hoc" ${seriesModalState.cadence === 'Ad-hoc' ? 'selected' : ''}>Ad-hoc</option>
+              </select>
+            </div>
+            <div class="space-y-1">
+              <label class="text-xs font-medium text-[var(--muted-foreground)]">Default Time (optional)</label>
+              <input name="defaultTime" type="time" value="${escapeHtml(existing ? (existing.defaultTime || '') : '')}" class="w-full text-sm px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] tabular-nums focus:outline-none focus:border-[var(--primary)]" />
+            </div>
           </div>
           <div id="series-days-wrap" class="space-y-2 ${showDays ? '' : 'hidden'}">
             <div class="flex items-center justify-between gap-2">
@@ -3516,6 +3858,7 @@
     function submitSeriesModal(form) {
       const name = form.name.value;
       const cadence = form.cadence.value;
+      const defaultTime = form.defaultTime ? form.defaultTime.value : '';
       const attendees = form.attendees.value;
       if (cadence === 'Multiple / Week' && seriesModalState.days.length === 0) {
         const err = document.getElementById('series-days-error');
@@ -3523,15 +3866,22 @@
         return;
       }
       if (seriesModalState.seriesId) {
-        updateSeries(seriesModalState.seriesId, name, cadence, seriesModalState.days, attendees);
+        updateSeries(seriesModalState.seriesId, name, cadence, seriesModalState.days, attendees, defaultTime);
       } else {
-        createSeries(name, cadence, seriesModalState.days, attendees);
+        createSeries(name, cadence, seriesModalState.days, attendees, defaultTime);
       }
     }
 
+    let activeRecapPayload = { html: '', plain: '', subject: '' };
+
     function openRecapModal(sessionId) {
       const renderRecapContent = () => {
-        const text = buildMeetingRecap(sessionId, ui.recapFormat, ui.recapGroupBy);
+        const isEmail = ui.recapFormat === 'email';
+        const plainText = buildMeetingRecap(sessionId, ui.recapFormat, ui.recapGroupBy, ui.recapIncludeDone);
+        const emailHtml = isEmail ? buildEmailRecapHtml(sessionId, ui.recapGroupBy, ui.recapIncludeDone) : '';
+        const subject = buildEmailRecapSubject(sessionId);
+        activeRecapPayload = { html: emailHtml, plain: plainText, subject };
+
         openModal(`
           <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between shrink-0">
             <h2 class="font-semibold text-sm">Meeting Recap</h2>
@@ -3540,27 +3890,63 @@
           <div class="p-4 space-y-3 overflow-y-auto flex-1">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-1 bg-[var(--secondary)] p-1 rounded-lg text-xs">
-                ${['markdown', 'slack', 'email'].map(fmt => `
+                ${['email', 'markdown', 'slack'].map(fmt => `
                   <button onclick="ui.recapFormat='${fmt}'; openRecapModal('${sessionId}');" class="px-2.5 py-1 rounded-md font-medium capitalize ${ui.recapFormat === fmt ? 'bg-[var(--card)] text-[var(--foreground)] shadow-sm' : 'text-[var(--muted-foreground)]'}">
                     ${fmt}
                   </button>
                 `).join('')}
               </div>
-              <div class="flex items-center gap-1.5 text-xs">
-                <span class="text-[var(--muted-foreground)]">Group by:</span>
-                <select onchange="ui.recapGroupBy=this.value; openRecapModal('${sessionId}');" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)]">
-                  <option value="status" ${ui.recapGroupBy === 'status' ? 'selected' : ''}>Status</option>
-                  <option value="owner" ${ui.recapGroupBy === 'owner' ? 'selected' : ''}>Owner</option>
-                </select>
+              <div class="flex flex-wrap items-center gap-2.5 text-xs">
+                <label class="inline-flex items-center gap-1.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer select-none">
+                  <input type="checkbox" ${ui.recapIncludeDone ? 'checked' : ''} onchange="ui.recapIncludeDone=this.checked; openRecapModal('${sessionId}');" class="accent-[var(--primary)]" />
+                  <span>Include completed</span>
+                </label>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[var(--muted-foreground)]">Group by:</span>
+                  <select onchange="ui.recapGroupBy=this.value; openRecapModal('${sessionId}');" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)]">
+                    <option value="status" ${ui.recapGroupBy === 'status' ? 'selected' : ''}>Status</option>
+                    <option value="owner" ${ui.recapGroupBy === 'owner' ? 'selected' : ''}>Owner</option>
+                  </select>
+                </div>
               </div>
             </div>
-            <textarea id="recap-output" readonly rows="14" class="w-full font-mono text-xs p-3 rounded-lg border border-[var(--border)] bg-[var(--background)]/50 focus:outline-none">${escapeHtml(text)}</textarea>
+
+            ${isEmail ? `
+              <!-- Copyable Email Subject Line -->
+              <div class="flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--secondary)]/60 border border-[var(--border)] text-xs">
+                <span class="text-[var(--muted-foreground)] font-medium shrink-0">Subject:</span>
+                <span class="flex-1 min-w-0 font-medium text-[var(--foreground)] truncate">${escapeHtml(subject)}</span>
+                <button type="button" onclick="copyText(activeRecapPayload.subject, 'Subject copied!')" class="shrink-0 px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[11px] font-medium transition-colors">
+                  Copy
+                </button>
+              </div>
+              <!-- Rich HTML Email Preview -->
+              <div id="recap-email-preview" class="rounded-lg border border-[var(--border)] bg-white p-4 overflow-x-auto max-h-[50vh] overflow-y-auto shadow-inner">
+                ${emailHtml}
+              </div>
+            ` : `
+              <textarea id="recap-output" readonly rows="14" class="w-full font-mono text-xs p-3 rounded-lg border border-[var(--border)] bg-[var(--background)]/50 focus:outline-none">${escapeHtml(plainText)}</textarea>
+            `}
           </div>
-          <div class="px-5 py-3 border-t border-[var(--border)] flex justify-end gap-2 shrink-0">
-            <button onclick="closeModal()" class="px-3.5 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium hover:bg-[var(--secondary)]">Close</button>
-            <button onclick="copyText(document.getElementById('recap-output').value, 'Recap copied to clipboard!')" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">
-              Copy to Clipboard
-            </button>
+          <div class="px-5 py-3 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div class="text-[11px] text-[var(--muted-foreground)]">
+              ${isEmail ? 'Pastes with table &amp; formatting into Outlook, Gmail, or Apple Mail' : ''}
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="closeModal()" class="px-3.5 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium hover:bg-[var(--secondary)]">Close</button>
+              ${isEmail ? `
+                <button type="button" onclick="copyText(activeRecapPayload.plain, 'Plain-text email copied!')" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-xs font-medium">
+                  Copy Plain Text
+                </button>
+                <button type="button" onclick="copyRichEmail(activeRecapPayload.html, activeRecapPayload.plain)" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">
+                  Copy Formatted Email
+                </button>
+              ` : `
+                <button onclick="copyText(activeRecapPayload.plain, 'Recap copied to clipboard!')" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">
+                  Copy to Clipboard
+                </button>
+              `}
+            </div>
           </div>
         `);
       };
@@ -3740,6 +4126,267 @@
       `);
     }
 
+    // =========================================================================
+    // GLOBAL TEXT SEARCH MODAL (Ctrl+K)
+    // =========================================================================
+    function escapeRegex(str) {
+      return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function highlightMatch(text, query) {
+      const safe = escapeHtml(text || '');
+      const q = (query || '').trim();
+      if (!q) return safe;
+      const re = new RegExp(`(${escapeRegex(escapeHtml(q))})`, 'gi');
+      return safe.replace(re, '<mark style="background:color-mix(in srgb, var(--warning) 30%, transparent);color:inherit;border-radius:2px;padding:0 2px;">$1</mark>');
+    }
+
+    function getMatchSnippet(text, query, radius = 58) {
+      const str = String(text || '').replace(/\s+/g, ' ').trim();
+      if (!str) return '';
+      const q = (query || '').trim().toLowerCase();
+      if (!q) return str.length > radius * 2 ? str.slice(0, radius * 2) + '…' : str;
+      const idx = str.toLowerCase().indexOf(q);
+      if (idx === -1) return str.length > radius * 2 ? str.slice(0, radius * 2) + '…' : str;
+      const start = Math.max(0, idx - radius);
+      const end = Math.min(str.length, idx + q.length + radius);
+      return `${start > 0 ? '…' : ''}${str.slice(start, end)}${end < str.length ? '…' : ''}`;
+    }
+
+    function jumpToAction(actionId) {
+      const act = state.actions.find(a => a.id === actionId);
+      if (!act) return;
+      const seriesSessions = getSeriesSessions(act.seriesId);
+      const latestContaining = seriesSessions.find(s => (act.sessionIds || []).includes(s.id)) || seriesSessions[0] || null;
+      ui.view = 'series';
+      ui.activeSeriesId = act.seriesId;
+      ui.activeSessionId = latestContaining ? latestContaining.id : null;
+      ui.sessionFilter = 'all';
+      ui.sessionSearch = '';
+      ui.expandedActions.add(act.id);
+      if (isSeriesArchived(act.seriesId)) ui.archivedSeriesExpanded = true;
+      closeModal();
+      toggleMobileSidebar(false);
+      render();
+      setTimeout(() => {
+        const el = document.querySelector(`[data-action-id="${act.id}"]`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 40);
+    }
+
+    function jumpToSessionNotes(seriesId, sessionId) {
+      ui.view = 'series';
+      ui.activeSeriesId = seriesId;
+      ui.activeSessionId = sessionId;
+      ui.sessionNotesExpanded = true;
+      if (isSeriesArchived(seriesId)) ui.archivedSeriesExpanded = true;
+      closeModal();
+      toggleMobileSidebar(false);
+      render();
+      setTimeout(() => {
+        const el = document.getElementById('session-notes-card');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 40);
+    }
+
+    function renderGlobalSearchResultsHtml(rawQuery) {
+      const q = (rawQuery || '').trim();
+      if (!q) {
+        const recentActions = [...state.actions]
+          .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))
+          .slice(0, 6);
+        return `
+          <div class="space-y-3">
+            <div class="text-xs text-[var(--muted-foreground)]">
+              Type any keyword to search across action titles, dated notes, blockers, owners, meeting notes, and key decisions.
+            </div>
+            ${recentActions.length ? `
+              <div class="space-y-1">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] px-1">Recently Updated Actions</div>
+                ${recentActions.map(a => {
+                  const ser = getSeries(a.seriesId);
+                  const st = STATUS_META[a.status] || STATUS_META.open;
+                  return `
+                    <button type="button" onclick="jumpToAction('${a.id}')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[var(--secondary)] transition-colors flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="text-xs font-medium text-[var(--foreground)] truncate">${escapeHtml(a.title)}</div>
+                        <div class="text-[11px] text-[var(--muted-foreground)] truncate">${escapeHtml(ser ? ser.name : '')}${a.owner ? ` · ${escapeHtml(a.owner)}` : ''}</div>
+                      </div>
+                      <span class="shrink-0 text-[11px] px-1.5 py-0.5 rounded font-medium ${st.badge}">${st.short}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      const ql = q.toLowerCase();
+
+      // 1. Matching Actions (title, owner, raisedBy, blocker, or any dated note)
+      const actionMatches = [];
+      state.actions.forEach(a => {
+        const noteHistory = getActionNoteHistory(a);
+        const matchingNote = [...noteHistory].reverse().find(n => n.text.toLowerCase().includes(ql));
+        const inTitle = (a.title || '').toLowerCase().includes(ql);
+        const inBlocker = (a.blocker || '').toLowerCase().includes(ql);
+        const inOwner = (a.owner || '').toLowerCase().includes(ql);
+        const inRaised = (a.raisedBy || '').toLowerCase().includes(ql);
+        if (inTitle || inBlocker || inOwner || inRaised || matchingNote) {
+          actionMatches.push({ action: a, matchingNote, inBlocker, inOwner, inRaised });
+        }
+      });
+
+      // 2. Matching Session Meeting Notes & Key Decisions
+      const sessionMatches = [];
+      state.sessions.forEach(ses => {
+        const ser = getSeries(ses.seriesId);
+        if (!ser) return;
+        const notesHit = (ses.notes || '').toLowerCase().includes(ql);
+        const decHits = (ses.decisions || []).filter(d => (d.text || '').toLowerCase().includes(ql));
+        if (notesHit || decHits.length) {
+          sessionMatches.push({ session: ses, series: ser, notesHit, decHits });
+        }
+      });
+      sessionMatches.sort((a, b) => (`${b.session.date}T${b.session.time || '00:00'}`).localeCompare(`${a.session.date}T${a.session.time || '00:00'}`));
+
+      // 3. Matching Series
+      const seriesMatches = state.series.filter(s =>
+        (s.name || '').toLowerCase().includes(ql) ||
+        (s.defaultAttendees || []).some(p => p.toLowerCase().includes(ql))
+      );
+
+      const total = actionMatches.length + sessionMatches.length + seriesMatches.length;
+      if (!total) {
+        return `<div class="py-10 text-center text-sm text-[var(--muted-foreground)]">No matches found for "<strong>${escapeHtml(q)}</strong>".</div>`;
+      }
+
+      const sections = [];
+
+      if (actionMatches.length) {
+        sections.push(`
+          <div class="space-y-1">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] px-1">Actions (${actionMatches.length})</div>
+            ${actionMatches.map(({ action: a, matchingNote, inBlocker }) => {
+              const ser = getSeries(a.seriesId);
+              const st = STATUS_META[a.status] || STATUS_META.open;
+              let snippetHtml = '';
+              if (inBlocker) {
+                snippetHtml = `<div class="text-[11px] text-[var(--error)] truncate">Blocked by: ${highlightMatch(getMatchSnippet(a.blocker, q), q)}</div>`;
+              } else if (matchingNote) {
+                snippetHtml = `<div class="text-[11px] text-[var(--muted-foreground)] truncate">Note (${escapeHtml(formatHistoryDate(matchingNote.at))}): ${highlightMatch(getMatchSnippet(matchingNote.text, q), q)}</div>`;
+              }
+              return `
+                <button type="button" onclick="jumpToAction('${a.id}')" class="w-full text-left px-3 py-2 rounded-lg border border-transparent hover:border-[var(--border)] hover:bg-[var(--secondary)]/70 transition-colors space-y-0.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="text-xs font-medium text-[var(--foreground)] truncate">${highlightMatch(a.title, q)}</div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      ${ser && ser.archived ? `<span class="text-[10px] px-1.5 py-0.5 rounded badge-carry">Archived</span>` : ''}
+                      <span class="text-[11px] px-1.5 py-0.5 rounded font-medium ${st.badge}">${st.short}</span>
+                    </div>
+                  </div>
+                  <div class="text-[11px] text-[var(--muted-foreground)] truncate">
+                    ${ser ? escapeHtml(ser.name) : ''}${a.owner ? ` · Owner: ${highlightMatch(a.owner, q)}` : ''}${a.raisedBy ? ` · Raised by: ${highlightMatch(a.raisedBy, q)}` : ''}
+                  </div>
+                  ${snippetHtml}
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `);
+      }
+
+      if (sessionMatches.length) {
+        sections.push(`
+          <div class="space-y-1">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] px-1">Meeting Notes &amp; Decisions (${sessionMatches.length})</div>
+            ${sessionMatches.map(({ session: ses, series: ser, notesHit, decHits }) => `
+              <button type="button" onclick="jumpToSessionNotes('${ser.id}', '${ses.id}')" class="w-full text-left px-3 py-2 rounded-lg border border-transparent hover:border-[var(--border)] hover:bg-[var(--secondary)]/70 transition-colors space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="text-xs font-medium text-[var(--foreground)] truncate flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full shrink-0" style="background:${escapeHtml(ser.color)}"></span>
+                    <span>${escapeHtml(ser.name)}</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    ${ser.archived ? `<span class="text-[10px] px-1.5 py-0.5 rounded badge-carry">Archived</span>` : ''}
+                    <span class="text-[11px] text-[var(--muted-foreground)] tabular-nums">${escapeHtml(formatSessionDateTime(ses))}</span>
+                  </div>
+                </div>
+                ${decHits.map(d => `<div class="text-[11px] text-[var(--foreground)] truncate">Decision: ${highlightMatch(getMatchSnippet(d.text, q), q)}</div>`).join('')}
+                ${notesHit ? `<div class="text-[11px] text-[var(--muted-foreground)] truncate">Notes: ${highlightMatch(getMatchSnippet(ses.notes, q), q)}</div>` : ''}
+              </button>
+            `).join('')}
+          </div>
+        `);
+      }
+
+      if (seriesMatches.length) {
+        sections.push(`
+          <div class="space-y-1">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] px-1">Meeting Series (${seriesMatches.length})</div>
+            ${seriesMatches.map(s => `
+              <button type="button" onclick="closeModal(); setView('series', '${s.id}');" class="w-full text-left px-3 py-2 rounded-lg border border-transparent hover:border-[var(--border)] hover:bg-[var(--secondary)]/70 transition-colors flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2 h-2 rounded-full shrink-0" style="background:${escapeHtml(s.color)}"></span>
+                  <span class="text-xs font-medium text-[var(--foreground)] truncate">${highlightMatch(s.name, q)}</span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${s.archived ? `<span class="text-[10px] px-1.5 py-0.5 rounded badge-carry">Archived</span>` : ''}
+                  <span class="text-[11px] text-[var(--muted-foreground)]">${escapeHtml(formatSeriesCadence(s))}</span>
+                </div>
+              </button>
+            `).join('')}
+          </div>
+        `);
+      }
+
+      return `<div class="space-y-4">${sections.join('')}</div>`;
+    }
+
+    function updateGlobalSearchResults(val) {
+      ui.globalSearchQuery = val;
+      const el = document.getElementById('global-search-results');
+      if (el) el.innerHTML = renderGlobalSearchResultsHtml(val);
+      const clearBtn = document.getElementById('global-search-clear');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !val);
+    }
+
+    function openSearchModal() {
+      openModal(`
+        <div class="px-4 py-3 border-b border-[var(--border)] flex items-center gap-2.5 shrink-0">
+          <svg class="w-4 h-4 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input
+            id="global-search-input"
+            type="text"
+            aria-label="Search everything"
+            value="${escapeHtml(ui.globalSearchQuery)}"
+            oninput="updateGlobalSearchResults(this.value)"
+            placeholder="Search actions, dated notes, blockers, meeting notes, decisions…"
+            class="flex-1 text-sm focus:outline-none min-w-0"
+            autocomplete="off"
+          />
+          <button
+            id="global-search-clear"
+            type="button"
+            onclick="const inp=document.getElementById('global-search-input'); if(inp){inp.value=''; inp.focus();} updateGlobalSearchResults('');"
+            class="${ui.globalSearchQuery ? '' : 'hidden'} text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1.5 py-0.5 rounded hover:bg-[var(--secondary)]"
+          >Clear</button>
+          <button type="button" onclick="closeModal()" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] text-xs px-1.5 py-0.5 rounded bg-[var(--secondary)]">Esc</button>
+        </div>
+        <div id="global-search-results" class="p-3.5 overflow-y-auto flex-1 max-h-[62vh]">
+          ${renderGlobalSearchResultsHtml(ui.globalSearchQuery)}
+        </div>
+      `);
+      setTimeout(() => {
+        const inp = document.getElementById('global-search-input');
+        if (inp) {
+          inp.focus();
+          inp.select();
+        }
+      }, 20);
+    }
+
     function openShortcutsModal() {
       openModal(`
         <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
@@ -3759,6 +4406,7 @@
           </div>
           <div class="space-y-1.5 pt-2 border-t border-[var(--border)]">
             <div class="font-semibold text-sm">Keyboard Shortcuts</div>
+            <div class="flex justify-between py-1"><span>Global search (actions, notes, decisions)</span><kbd class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono">Ctrl+K</kbd></div>
             <div class="flex justify-between py-1"><span>Focus quick-capture bar</span><kbd class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono">N</kbd> or <kbd class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono">/</kbd></div>
             <div class="flex justify-between py-1"><span>Undo / Redo last change</span><span><kbd class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono">Ctrl+Z</kbd> / <kbd class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono">Ctrl+Y</kbd></span></div>
             <div class="flex justify-between py-1"><span>Close modal or collapse expanded actions</span><kbd class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono">Esc</kbd></div>
@@ -3794,6 +4442,12 @@
     document.addEventListener('keydown', (e) => {
       const tag = (e.target.tagName || '').toLowerCase();
       const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openSearchModal();
+        return;
+      }
       if (e.key === 'Escape') {
         const modalOpen = !document.getElementById('modal-wrap').classList.contains('hidden');
         if (modalOpen) {
@@ -3806,7 +4460,6 @@
         return;
       }
       if (isTyping) return;
-      const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) redo();
